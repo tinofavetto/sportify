@@ -105,18 +105,31 @@
 
   function movementFingerprint(date, dy) {
     const c = (dy && dy.cardio) || {};
+    const iv = (dy && dy.interval) || {};
     const g = (dy && dy.garmin) || {};
     return JSON.stringify({
       date,
       type: (dy && dy.type) || null,
+      durationMin: (dy && dy.durationMin) ?? null,
       walkMin: c.walkMin ?? null,
       km: g.km ?? c.km ?? null,
-      hr: c.hr ?? null,
-      hrMax: c.hrMax ?? null,
+      hr: c.hr ?? iv.hr ?? g.hr ?? null,
+      hrMax: c.hrMax ?? iv.hrMax ?? g.hrMax ?? null,
       durationSec: g.durationSec ?? null,
       activityId: g.activityId ?? g.id ?? null,
+      activityIds: g.activityIds || null,
+      kcal: g.kcal ?? null,
+      steps: g.steps ?? null,
+      interval: dy && dy.interval ? dy.interval : null,
+      cardio: dy && dy.cardio ? dy.cardio : null,
+      free: dy && dy.free ? dy.free : null,
+      extras: dy && dy.extras ? dy.extras : null,
       note: (dy && dy.note) || null,
-      coach: (dy && dy.coach) || null
+      coach: (dy && dy.coach) || null,
+      back: dy && dy.back != null ? dy.back : null,
+      soreness: dy && dy.soreness != null ? dy.soreness : null,
+      weight: dy && dy.weight != null ? dy.weight : null,
+      garmin: dy && dy.garmin ? dy.garmin : null
     });
   }
 
@@ -126,10 +139,11 @@
     const g = (dy && dy.garmin) || {};
     const id = (prev && prev.id) || movementId(date, dy);
     const path = (prev && prev.path) || movementPath(id, date);
-    let durationMin = c.walkMin ?? null;
+    let durationMin = dy && dy.durationMin != null ? dy.durationMin : null;
+    if (durationMin == null) durationMin = c.walkMin ?? null;
     if (durationMin == null && g.durationSec != null) durationMin = Math.round(Number(g.durationSec) / 60);
-    if (durationMin == null && iv.done) durationMin = iv.min ?? null;
-    return {
+    if (durationMin == null && iv.min != null) durationMin = iv.min;
+    const rec = {
       kind: 'sportify-movement',
       id,
       path,
@@ -138,13 +152,94 @@
       type: (dy && dy.type) || 'cardio',
       durationMin,
       distance: g.km ?? c.km ?? null,
-      hr: c.hr ?? null,
-      hrMax: c.hrMax ?? null,
+      hr: c.hr ?? iv.hr ?? g.hr ?? null,
+      hrMax: c.hrMax ?? iv.hrMax ?? g.hrMax ?? null,
       garminActivityId: g.activityId ?? g.id ?? null,
+      garminActivityIds: g.activityIds || null,
+      kcal: g.kcal ?? null,
+      steps: g.steps ?? null,
       deleted: false,
       note: (dy && dy.note) || null,
       coach: (dy && dy.coach) || null
     };
+    if (dy && dy.interval) rec.interval = dy.interval;
+    if (dy && dy.cardio) rec.cardio = dy.cardio;
+    if (dy && dy.free) rec.free = dy.free;
+    if (dy && dy.extras) rec.extras = dy.extras;
+    if (dy && dy.garmin) rec.garmin = dy.garmin;
+    if (dy && dy.back != null) rec.back = dy.back;
+    if (dy && dy.soreness != null) rec.soreness = dy.soreness;
+    if (dy && dy.weight != null) rec.weight = dy.weight;
+    if (iv.reconstructed || (dy && dy.reconstructed)) rec.reconstructed = true;
+    return rec;
+  }
+
+  function isSeedDay(dy) {
+    return !!(dy && (dy.seed === true || dy.seed === 1));
+  }
+
+  function historyId(date) { return 'history-' + date; }
+  function historyPath(date) { return 'history/' + date + '.json'; }
+
+  function historyInformative(dy) {
+    if (!dy || typeof dy !== 'object') return false;
+    if (hasDoneSets(dy)) return true;
+    if (dy.cardio && (dy.cardio.done || dy.cardio.walkMin != null || dy.cardio.hr != null)) return true;
+    if (dy.interval && (dy.interval.done || (Array.isArray(dy.interval.rounds) && dy.interval.rounds.length) || dy.interval.hr != null)) return true;
+    if (dy.free && Object.values(dy.free).some(p => p && (p.done || p.min || p.note))) return true;
+    if (dy.extras && dy.extras.length) return true;
+    if (dy.note || dy.coach || dy.back != null || dy.soreness != null || dy.weight != null) return true;
+    return false;
+  }
+
+  function shouldUploadHistoryDay(date, dy) {
+    return DATE_RE.test(date) && isSeedDay(dy) && historyInformative(dy);
+  }
+
+  function historySets(arr) {
+    return (arr || []).filter(s => s && (s.done || s.w != null || s.r != null)).map(s => ({
+      weight: s.w ?? s.weight ?? null,
+      reps: s.r ?? s.reps ?? null,
+      rir: s.rir ?? null,
+      done: !!s.done
+    }));
+  }
+
+  function historyRecord(date, dy, updatedAt, prev, nameOf) {
+    const id = (prev && prev.id) || historyId(date);
+    const path = (prev && prev.path) || historyPath(date);
+    const exercises = [];
+    for (const [ex, arr] of Object.entries((dy && dy.sets) || {})) {
+      const sets = historySets(arr);
+      if (!sets.length) continue;
+      exercises.push({ id: ex, name: nameOf ? nameOf(ex) : ex, sets });
+    }
+    const rec = {
+      kind: 'sportify-history',
+      id,
+      path,
+      date,
+      updatedAt,
+      type: (dy && dy.type) || null,
+      deleted: false,
+      exercises,
+      note: (dy && dy.note) || null,
+      coach: (dy && dy.coach) || null
+    };
+    if (dy && dy.cardio) rec.cardio = dy.cardio;
+    if (dy && dy.interval) rec.interval = dy.interval;
+    if (dy && dy.free) rec.free = dy.free;
+    if (dy && dy.extras) rec.extras = dy.extras;
+    if (dy && dy.back != null) rec.back = dy.back;
+    if (dy && dy.soreness != null) rec.soreness = dy.soreness;
+    if (dy && dy.weight != null) rec.weight = dy.weight;
+    if (dy && dy.durationMin != null) rec.durationMin = dy.durationMin;
+    if (dy && dy.garmin) rec.garmin = dy.garmin;
+    return rec;
+  }
+
+  function historyFingerprint(date, dy) {
+    return JSON.stringify(historyRecord(date, dy, '', null));
   }
 
   function shouldUploadMovementDay(date, dy) {
@@ -174,6 +269,7 @@
     if (!S.logMeta || typeof S.logMeta !== 'object') S.logMeta = { legacy: {} };
     if (!S.logMeta.legacy || typeof S.logMeta.legacy !== 'object') S.logMeta.legacy = {};
     if (!S.logMeta.movement || typeof S.logMeta.movement !== 'object') S.logMeta.movement = {};
+    if (!S.logMeta.history || typeof S.logMeta.history !== 'object') S.logMeta.history = {};
     for (const rec of S.food) {
       if (!rec || !rec.id) continue;
       if (!rec.path) rec.path = rec.legacy ? legacyPath(rec.date) : foodPath(rec.id, rec.date);
@@ -440,6 +536,7 @@
     DATE_RE, TIME_RE, uPath, newId, monthOf, foodPath, alcoholPath, legacyId, legacyPath, isoNow,
     foodRecord, alcoholRecord, legacyRecord, publicPayload, markDeleted, ensureLogState,
     movementId, movementPath, movementFingerprint, movementRecord, shouldUploadMovementDay,
+    isSeedDay, historyId, historyPath, historyInformative, shouldUploadHistoryDay, historyRecord, historyFingerprint,
     hasLoggedWorkout, hasDoneSets, hasUserTimedSets, isInjectedDay, remoteSessionDates,
     shouldBackfillTrainingDay, deferredBackfillDates,
     queueKey, itemStamp, readQueue, writeQueue, enqueue, dequeue, dequeueIfSame, createGithub, flushQueue,

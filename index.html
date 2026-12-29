@@ -1722,7 +1722,7 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.
 
 // ===== Sporty-Empfang (Webhook) =====
 // URL + Schlüssel nur in localStorage (eigener Key, nicht im Export/Backup, nie im Repo).
-const APP_VER='20261229-0748';
+const APP_VER='20261229-0806';
 const HOOK_KEY='sportify.hook',OUTBOX_KEY='sportify.outbox';
 // Modus „gh“ (Standard): Einheit als Datei ins private Repo tinofavetto/sportify-logs. Modus „hook“: Webhook (unter „Erweitert“).
 const GH_REPO='tinofavetto/sportify-logs';
@@ -1771,12 +1771,15 @@ async function sendPayload(p,c){c=c||hookCfg();if(!c)throw new Error('Sporty-Emp
   if(c.mode==='gh'){if(p.type==='test')return ghPut('sessions/_test.json',p,'Sportify Test',c);return ghPut(sessionPath(p.session),p,'Sportify '+p.session.date+' '+p.session.name,c)}
   return postHook(p,c)}
 function sessionId(d){const dy=day(d);if(!dy.sid){dy.sid='sportify-'+d+'-'+Math.random().toString(36).slice(2,8);save()}return dy.sid}
-function sessionPayload(d){
+function sessionPayload(d,keepOrphanSets){
+  return sessionPayloadInner(d,!!keepOrphanSets)}
+function sessionPayloadInner(d,keepOrphanSets){
   const dy=peek(d),t=typeOf(d),P=planOn(d)||PLAN,items=(isStrength(t)||kindOf(t,d)==='strength'||(dy.extras||[]).length||(P._optionalItems||[]).length)?sessionItems(t,d):[];
   const ex=[];let t0=null,t1=null;
   for(const it of items){const arr=(dy.sets&&dy.sets[it.ex])||[];const sets=arr.filter(s=>s&&s.done).map(s=>{if(s.at){t0=t0==null?s.at:Math.min(t0,s.at);t1=t1==null?s.at:Math.max(t1,s.at)}return{weight:s.w??null,reps:s.r??null,rir:s.rir??null,rirDefault:!!s.rirDef,mood:s.mood||null,unit:it.unit==='s'?'s':'reps',device:s.dev||null}});
     if(sets.length){const dv=devCur(it.ex);const adj=arr.map((s,j)=>s&&s.adj?{set:j+1,from:s.adj.from,to:{w:s.w,r:s.r},why:s.adj.v,kept:!!s.done}:null).filter(Boolean);
       ex.push({id:it.ex,name:(exOf(it.ex,d)||EX[it.ex]||{n:it.ex}).n,block:it.block,plannedSets:planned(it,d).sets.length,sets,device:dv?{id:dv.id,name:dv.name,catalogId:dv.cat,pending:!!dv.pending,requestId:dv.reqId}:null,weightSteps:stepCfg(it.ex),autoAdjust:adj.length?adj:undefined})}}
+  if(keepOrphanSets){const have=new Set(ex.map(x=>x.id));for(const[exId,arr] of Object.entries(dy.sets||{})){if(have.has(exId))continue;const sets=(arr||[]).filter(s=>s&&s.done).map(s=>({weight:s.w??null,reps:s.r??null,rir:s.rir??null,rirDefault:!!s.rirDef,mood:s.mood||null,unit:'reps',device:s.dev||null}));if(sets.length)ex.push({id:exId,name:(exOf(exId,d)||EX[exId]||{n:exId}).n,block:null,plannedSets:sets.length,sets,device:null,weightSteps:null,orphan:true})}}
   const f=dy.feedback||{};
   const s={id:sessionId(d),revision:(dy.sentRev||0)+1,date:d,type:t,name:typeLabel(t,d),exercises:ex,
     feedback:{gefuehl:f.feel??null,energie:f.energy?ENERGY[f.energy]:null,notiz:f.note||null},
@@ -2072,6 +2075,7 @@ function queueLegacyDay(date){
 }
 function queueMovementDays(){
   ensureLogs();
+  let dirty=false;
   for(const date of Object.keys(S.days||{}).sort()){
     const dy=S.days[date];
     if(!SportifyLogs.shouldUploadMovementDay(date,dy))continue;
@@ -2082,9 +2086,33 @@ function queueMovementDays(){
     const updatedAt=(prev&&prev.fp===fp&&prev.updatedAt)?prev.updatedAt:SportifyLogs.isoNow();
     const rec=SportifyLogs.movementRecord(date,dy,updatedAt,prev);
     S.logMeta.movement[id]={id:rec.id,path:rec.path,updatedAt,fp,uploadedAt:prev&&prev.fp===fp?prev.uploadedAt||null:null};
-    save();
+    dirty=true;
     queueLog('movement',rec);
   }
+  if(dirty)save();
+}
+function queueHistoryDays(){
+  ensureLogs();
+  let dirty=false;
+  for(const date of Object.keys(S.days||{}).sort()){
+    const dy=S.days[date];
+    if(!SportifyLogs.shouldUploadHistoryDay(date,dy))continue;
+    const prev=S.logMeta.history[date];
+    const fp=SportifyLogs.historyFingerprint(date,dy);
+    if(prev&&prev.fp===fp&&prev.uploadedAt)continue;
+    const updatedAt=(prev&&prev.fp===fp&&prev.updatedAt)?prev.updatedAt:SportifyLogs.isoNow();
+    const rec=SportifyLogs.historyRecord(date,dy,updatedAt,prev,exId=>(exOf(exId,date)||EX[exId]||{n:exId}).n);
+    S.logMeta.history[date]={id:rec.id,path:rec.path,updatedAt,fp,uploadedAt:prev&&prev.fp===fp?prev.uploadedAt||null:null};
+    dirty=true;
+    queueLog('history',rec,true);
+  }
+  if(dirty)save();
+}
+function requeueUnuploadedLogs(){
+  ensureLogs();
+  const q=logQueue();
+  for(const rec of S.food||[]){if(rec&&rec.uploaded===false&&!q['food:'+rec.id])queueLog('food',rec)}
+  for(const rec of S.alcohol||[]){if(rec&&rec.uploaded===false&&!q['alcohol:'+rec.id])queueLog('alcohol',rec)}
 }
 function markUploaded(item){
   ensureLogs();
@@ -2092,6 +2120,7 @@ function markUploaded(item){
   if(item.kind==='alcohol'){const x=S.alcohol.find(z=>z.id===item.id);if(x&&x.updatedAt===item.updatedAt){x.uploaded=true;save()}}
   if(item.kind==='legacy'){const date=item.payload&&item.payload.date;if(date&&S.logMeta.legacy[date]&&S.logMeta.legacy[date].updatedAt===item.updatedAt){S.logMeta.legacy[date].uploadedAt=new Date().toISOString();save()}}
   if(item.kind==='movement'&&S.logMeta.movement[item.id]&&S.logMeta.movement[item.id].updatedAt===item.updatedAt){S.logMeta.movement[item.id].uploadedAt=new Date().toISOString();save()}
+  if(item.kind==='history'&&item.payload&&item.payload.date&&S.logMeta.history[item.payload.date]&&S.logMeta.history[item.payload.date].updatedAt===item.updatedAt){S.logMeta.history[item.payload.date].uploadedAt=new Date().toISOString();save()}
   if(item.kind==='session'&&item.date&&S.days[item.date]){S.days[item.date].sentAt=S.days[item.date].sentAt||new Date().toISOString();S.days[item.date].sentRev=item.payload&&item.payload.session&&item.payload.session.revision||1;save()}
 }
 let LOG_AGAIN=false;
@@ -2180,6 +2209,7 @@ async function runBackfill(){
     for(const rec of S.food||[]){if(rec&&!rec.uploaded)queueLog('food',rec)}
     for(const rec of S.alcohol||[]){if(rec&&!rec.uploaded)queueLog('alcohol',rec)}
     queueMovementDays();
+    queueHistoryDays();
     if(!S.plan){setBackfillState({done:false,at:new Date().toISOString(),reason:'plan'});await flushLogQueue();return}
     let listing=[];
     try{listing=await gh.list('sessions')}catch(e){setLogFail(e&&e.message||'sessions/ konnte nicht gelesen werden');paintSyncNote();return}
@@ -2189,7 +2219,7 @@ async function runBackfill(){
     for(const date of Object.keys(S.days||{}).sort()){
       const dy=S.days[date];
       if(!SportifyLogs.shouldBackfillTrainingDay(date,dy,remote,{seedDate:SEED_DATE,outboxDates:queued,queuedDates:queuedSessions,today:TODAY}))continue;
-      const p=sessionPayload(date);
+      const p=sessionPayload(date,true);
       const path=sessionPath(p.session);
       SportifyLogs.enqueue(LS,LOG_Q,{kind:'session',id:p.session.id,path,payload:p,message:'Sportify '+p.session.date+' '+p.session.name,createOnly:true,updatedAt:p.sentAt,date});
     }
@@ -2204,7 +2234,9 @@ async function retryLogSync(){toast('Sende erneut …');await flushOutbox(true);
 function syncLogsSoon(force){
   paintSyncNote();
   if(!logGh())return;
+  requeueUnuploadedLogs();
   queueMovementDays();
+  queueHistoryDays();
   flushLogQueue();
   const st=backfillState();
   if(force||!st||!st.done)runBackfill();

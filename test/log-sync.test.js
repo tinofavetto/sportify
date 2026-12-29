@@ -295,6 +295,45 @@ test('old state without new keys migrates and keeps restored food entries', () =
   assert.equal(backup.food[0].what, 'Fiktiv');
 });
 
+test('seed history uploads readable sets and skips empty days', () => {
+  const day = { seed: 1, type: 'A', sets: { press: [{ w: 40, r: 10, rir: 2, done: true }] }, note: 'Fiktiv', weight: 80.5, soreness: 'leicht' };
+  assert.equal(Logs.shouldUploadHistoryDay('2026-03-02', day), true);
+  assert.equal(Logs.shouldUploadHistoryDay('2026-03-03', { seed: 1, type: 'rest' }), false);
+  assert.equal(Logs.shouldBackfillTrainingDay('2026-03-02', day, new Set(), {}), false);
+  const rec = Logs.historyRecord('2026-03-02', day, '2026-03-02T18:00:00.000Z', null, () => 'Fiktives Drücken');
+  assert.equal(rec.path, 'history/2026-03-02.json');
+  assert.equal(rec.id, 'history-2026-03-02');
+  assert.equal(rec.deleted, false);
+  assert.equal(rec.exercises[0].sets[0].weight, 40);
+  assert.equal(rec.exercises[0].sets[0].reps, 10);
+  assert.equal(rec.exercises[0].sets[0].rir, 2);
+  assert.equal(rec.weight, 80.5);
+});
+
+test('movement keeps interval rounds, duration, kcal and steps', () => {
+  const day = {
+    type: 'interval',
+    durationMin: 39,
+    note: 'Fiktiv',
+    coach: 'Coach',
+    interval: { rounds: [{ incline: 8, kmh: 5.5, hr: 140 }], done: true, hr: 128, hrMax: 151, reconstructed: true },
+    garmin: { activityId: 55, activityIds: [55], durationSec: 2340, km: 4.2, hrMax: 151, kcal: 310, steps: 4200 }
+  };
+  const rec = Logs.movementRecord('2026-04-18', day, '2026-04-18T07:40:00.000Z');
+  assert.equal(rec.durationMin, 39);
+  assert.equal(rec.hr, 128);
+  assert.equal(rec.hrMax, 151);
+  assert.equal(rec.kcal, 310);
+  assert.equal(rec.steps, 4200);
+  assert.equal(rec.interval.rounds[0].incline, 8);
+  assert.equal(rec.distance, 4.2);
+  const fp = Logs.movementFingerprint('2026-04-18', day);
+  assert.match(fp, /"kcal":310/);
+  assert.match(fp, /"incline":8/);
+  const changed = Logs.movementFingerprint('2026-04-18', { ...day, garmin: { ...day.garmin, steps: 4300 } });
+  assert.notEqual(fp, changed);
+});
+
 test('example files and docs stay fictional and the app wires the new sync', () => {
   const root = path.join(__dirname, '..');
   const food = JSON.parse(fs.readFileSync(path.join(root, 'examples/food-fictional.json'), 'utf8'));
@@ -310,10 +349,15 @@ test('example files and docs stay fictional and the app wires the new sync', () 
   assert.match(docs, /users\/steffi/);
   assert.match(docs, /git\/trees\/main\?recursive=1/);
   assert.match(html, /planOn\(d\)/);
-  assert.match(html, /sessionPayload\(date\)/);
+  assert.match(html, /sessionPayload\(date,true\)/);
   assert.match(html, /pendingTrainingCount/);
   assert.match(html, /ensureLogState/);
   assert.match(html, /queueMovementDays/);
+  assert.match(html, /queueHistoryDays/);
+  assert.match(html, /requeueUnuploadedLogs/);
+  assert.match(html, /sessionPayload\(date,true\)/);
+  assert.match(html, /keepOrphanSets/);
+  assert.match(docs, /history\/<datum>/);
   assert.match(docs, /movement\/YYYY-MM/);
   assert.doesNotMatch(html, /github_pat_[A-Za-z0-9]/);
   assert.doesNotMatch(docs, /ghp_|github_pat_/);
