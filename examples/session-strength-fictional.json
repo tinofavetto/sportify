@@ -1,0 +1,33 @@
+{
+  "app": "sportify",
+  "version": "20261229-0618",
+  "sentAt": "2026-04-13T05:10:00.000Z",
+  "kind": "new",
+  "session": {
+    "id": "sportify-2026-04-13-fikt1",
+    "revision": 1,
+    "date": "2026-04-13",
+    "type": "A",
+    "name": "Fiktiv Ganzkörper A",
+    "exercises": [
+      {
+        "id": "fiktiv-bein",
+        "name": "Fiktive Beinpresse",
+        "block": "A",
+        "plannedSets": 3,
+        "sets": [
+          {"weight": 40, "reps": 10, "rir": 2, "rirDefault": true, "mood": "neutral", "unit": "reps", "device": null}
+        ],
+        "device": null,
+        "weightSteps": {"step": 2.5, "start": 0}
+      }
+    ],
+    "feedback": {"gefuehl": 4, "energie": "mittel", "notiz": null},
+    "notiz": null,
+    "durationMin": 35,
+    "modified": false,
+    "supersaetze": true,
+    "extras": []
+  },
+  "text": "Sportify Mo 13.04.2026 · Fiktiv Ganzkörper A\nFiktive Beinpresse: 40×10 (RIR 2)"
+}

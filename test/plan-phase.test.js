@@ -231,5 +231,8 @@ test('public app wires the resolver, Berlin today, and the service-worker cache'
   assert.match(sw, /plan-phase\.js/);
   assert.doesNotMatch(sw, /sportify-0d0b46b5/);
   assert.doesNotMatch(html, /fiktiv-bein|private\.js/);
-  assert.match(html, /APP_VER='20261108-1415'/);
+  assert.match(html, /APP_VER='20261229-0618'/);
+  assert.match(html, /log-sync\.js/);
+  assert.match(sw, /log-sync\.js/);
+  assert.match(sw, /sportify-c3f8a91e/);
 });

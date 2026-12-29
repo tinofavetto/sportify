@@ -188,6 +188,14 @@ html.rot.r270{--sat:env(safe-area-inset-right);--sab:12px;--sal:0px;--sar:env(sa
 .demox{border:0;background:var(--chip);border-radius:999px;width:44px;height:44px;font-size:16px;color:var(--ink);flex:none}
 .cfg textarea{min-height:90px;font-family:ui-monospace,Menlo,monospace}
 .cfg .res{margin-top:8px}
+.syncnote{margin:8px 14px 0;border-radius:14px;padding:12px 14px;font-size:15px}
+.syncnote.bad{background:var(--badbg);border:1px solid #f3b4ae;color:#7a1a12}
+.syncnote.warn{background:var(--warnbg);border:1px solid #f0d49a}
+.syncnote .btn{margin-top:8px}
+.fooditem{border-top:1px solid var(--line);padding:10px 0}
+.fooditem:first-child{border-top:0}
+.yn{display:flex;gap:8px}
+.yn .chip{flex:1;text-align:center}
 .bt{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .bdg{padding:8px 0;border-bottom:1px solid var(--line)}.bdg:last-child{border-bottom:0}.bdg .bt span:first-child{font-weight:600;font-size:15px}
 .pbar{height:8px;background:var(--chip);border-radius:5px;overflow:hidden;margin:5px 0 3px}.pbar i{display:block;height:100%;background:var(--acc);border-radius:5px}
@@ -200,6 +208,7 @@ html.rot.r270{--sat:env(safe-area-inset-right);--sab:12px;--sal:0px;--sar:env(sa
 </head>
 <body>
 <div id="app"><div id="scr"><header><div><h1>Sportify</h1><div class="sub" id="hdrSub"></div></div><button class="iconbtn" data-act="menu" aria-label="Menü">⋯</button></header>
+<div id="syncNote" class="syncnote hidden" role="status" aria-live="polite"></div>
 <main id="view"></main></div>
 <div id="timer" role="region" aria-label="Timer"><div class="tl"><span id="tTitle"></span><span id="tKind"></span></div><div class="tt" id="tTime" role="timer" aria-live="off" aria-atomic="true">0:00</div><div class="bar"><i id="tBar"></i></div><div class="nx" id="tNext"></div><div class="tb"><button id="tPlus" aria-label="15 Sekunden mehr">+15 s</button><button id="tPause">Pause</button><button id="tSkip">Skip</button></div><button id="tStop">Timer schließen</button><div id="tLive" class="sr" aria-live="polite" aria-atomic="true"></div></div>
 <div class="sheet" id="sheet"><div class="in" id="sheetIn"></div></div>
@@ -208,6 +217,7 @@ html.rot.r270{--sat:env(safe-area-inset-right);--sab:12px;--sal:0px;--sar:env(sa
 <nav class="tabs" aria-label="Bereiche"><button data-tab="training"><b aria-hidden="true">🏋️</b>Training</button><button data-tab="kalender"><b aria-hidden="true">📅</b>Kalender</button><button data-tab="fortschritt"><b aria-hidden="true">📈</b>Fortschritt</button><button data-tab="garmin"><b aria-hidden="true">⌚</b>Garmin</button><button data-tab="ernaehrung"><b aria-hidden="true">🥗</b>Ernährung</button></nav>
 </div>
 <script src="plan-phase.js"></script>
+<script src="log-sync.js"></script>
 <script>
 const MEDIA={"bss": {"f": ["img/bss-0.webp", "img/bss-1.webp"], "w": 360, "h": 540, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Split_Squat_with_Dumbbells"}, "legcurl": {"f": ["img/legcurl-0.webp", "img/legcurl-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Lying_Leg_Curls"}, "kickback": {"f": ["img/kickback-0.webp", "img/kickback-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/One-Legged_Cable_Kickback"}, "inclinedb": {"f": ["img/inclinedb-0.webp", "img/inclinedb-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Incline_Dumbbell_Press"}, "row": {"f": ["img/row-0.webp", "img/row-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Dumbbell_Incline_Row", "note": "Bild: Kurzhanteln auf der Schrägbank – gleiche Bewegung wie am Gerät mit Brustauflage."}, "arnold": {"f": ["img/arnold-0.webp", "img/arnold-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Arnold_Dumbbell_Press"}, "ohtri": {"f": ["img/ohtri-0.webp", "img/ohtri-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Cable_Rope_Overhead_Triceps_Extension"}, "latraise": {"f": ["img/latraise-0.webp", "img/latraise-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Side_Lateral_Raise"}, "calf": {"f": ["img/calf-0.webp", "img/calf-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Standing_Dumbbell_Calf_Raise", "note": "Bild zeigt die beidbeinige Variante – du machst sie einbeinig."}, "toes": {"none": "Kein passendes freies Bild für „Fußspitzen heben an der Wand“ gefunden."}, "legpress": {"f": ["img/legpress-0.webp", "img/legpress-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Leg_Press"}, "hipthrust": {"f": ["img/hipthrust-0.webp", "img/hipthrust-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Barbell_Hip_Thrust"}, "benchdb": {"f": ["img/benchdb-0.webp", "img/benchdb-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Dumbbell_Bench_Press", "note": "Bild zeigt die Kurzhantel-Variante – du machst die Bewegung an der geführten Maschine."}, "row1": {"f": ["img/row1-0.webp", "img/row1-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/One-Arm_Dumbbell_Row"}, "cablefly": {"f": ["img/cablefly-0.webp", "img/cablefly-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Cable_Crossover", "note": "Bild zeigt die Rollen oben – du stellst sie auf Brusthöhe."}, "cableflylow": {"f": ["img/cableflylow-0.webp", "img/cableflylow-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Low_Cable_Crossover"}, "revfly": {"f": ["img/revfly-0.webp", "img/revfly-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Cable_Rear_Delt_Fly", "note": "Bild zeigt die beidarmige Kabel-Variante – einarmig geht genauso."}, "inclinefly": {"f": ["img/inclinefly-0.webp", "img/inclinefly-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Incline_Dumbbell_Flyes"}, "latpull": {"f": ["img/latpull-0.webp", "img/latpull-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Wide-Grip_Lat_Pulldown"}, "shoulderdb": {"f": ["img/shoulderdb-0.webp", "img/shoulderdb-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Seated_Dumbbell_Press"}, "pushdown": {"f": ["img/pushdown-0.webp", "img/pushdown-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Triceps_Pushdown"}, "balance": {"f": ["img/balance-0.webp", "img/balance-1.webp"], "w": 360, "h": 540, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Balance_Board", "note": "Bild zeigt den beidbeinigen Stand – du stehst einbeinig."}, "dips": {"f": ["img/dips-0.webp", "img/dips-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Dip_Machine", "note": "Bild zeigt die Maschine; auf der Bank gleiche Ellbogen-Regel (max. 90°)."}, "curl": {"f": ["img/curl-0.webp", "img/curl-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Dumbbell_Bicep_Curl"}, "facepull": {"f": ["img/facepull-0.webp", "img/facepull-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Face_Pull"}, "cablelat": {"f": ["img/cablelat-0.webp", "img/cablelat-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Cable_Seated_Lateral_Raise", "note": "Bild zeigt sitzend und beidarmig – du machst es stehend, einarmig."}, "abductor": {"f": ["img/abductor-0.webp", "img/abductor-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Thigh_Abductor"}, "bridge1": {"f": ["img/bridge1-0.webp", "img/bridge1-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Single_Leg_Glute_Bridge", "note": "Bild zeigt das freie Bein gestreckt – bei dir angewinkelt."}, "catcow": {"f": ["img/catcow-0.webp", "img/catcow-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Cat_Stretch"}, "birddog": {"f": ["img/birddog-0.webp"], "w": 360, "h": 240, "src": "wger.de", "lic": "CC-BY-SA 4.0", "licUrl": "https://creativecommons.org/licenses/by-sa/4.0/", "by": "Settebello", "title": "Bird Dog", "url": "https://wger.de/de/exercise/1572/view/"}, "deadbug": {"f": ["img/deadbug-0.webp", "img/deadbug-1.webp"], "w": 360, "h": 202, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Dead_Bug"}, "hipflex": {"f": ["img/hipflex-0.webp", "img/hipflex-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Kneeling_Hip_Flexor"}, "child": {"f": ["img/child-0.webp", "img/child-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Childs_Pose"}, "walk": {"f": ["img/walk-0.webp", "img/walk-1.webp"], "w": 360, "h": 241, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Walking_Treadmill", "note": "Bild zeigt Gehen ohne erkennbare Steigung – Steigung laut deinem Plan einstellen."}, "ct": {"f": ["img/ct-0.webp", "img/ct-1.webp"], "w": 360, "h": 241, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Elliptical_Trainer"}, "legcurls": {"f": ["img/legcurls-0.webp", "img/legcurls-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Seated_Leg_Curl"}, "legext": {"f": ["img/legext-0.webp", "img/legext-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Leg_Extensions"}, "adductor": {"f": ["img/adductor-0.webp", "img/adductor-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Thigh_Adductor"}, "hipthrustm": {"f": ["img/hipthrustm-0.webp", "img/hipthrustm-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Barbell_Hip_Thrust", "note": "Bild zeigt die Langhantel-Variante – du machst die gleiche Bewegung an der Hip-Thrust-Maschine."}, "rowm": {"f": ["img/rowm-0.webp", "img/rowm-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Seated_Cable_Rows"}, "abcrunch": {"f": ["img/abcrunch-0.webp", "img/abcrunch-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Ab_Crunch_Machine"}, "pallof": {"f": ["img/pallof-0.webp", "img/pallof-1.webp"], "w": 360, "h": 202, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Pallof_Press"}, "plankpt": {"f": ["img/plankpt-0.webp", "img/plankpt-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Plank", "note": "Becken zusätzlich leicht einrollen (Steißbein Richtung Fersen)."}, "revcrunch": {"f": ["img/revcrunch-0.webp", "img/revcrunch-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Reverse_Crunch"}, "quadstretch": {"f": ["img/quadstretch-0.webp", "img/quadstretch-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/On_Your_Side_Quad_Stretch"}, "kickbackpo": {"f": ["img/kickback-0.webp", "img/kickback-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/One-Legged_Cable_Kickback"}, "inclinedb30": {"f": ["img/inclinedb-0.webp", "img/inclinedb-1.webp"], "w": 360, "h": 240, "src": "free-exercise-db", "lic": "Public Domain (Unlicense)", "url": "https://github.com/yuhonas/free-exercise-db/tree/main/exercises/Incline_Dumbbell_Press"}};
 
@@ -406,9 +416,10 @@ function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');cl
 
 // ===== State =====
 const KEY='sportify.v1';
+const LOG_Q='sportify.logq',BACKFILL_KEY='sportify.backfill',LOG_FAIL='sportify.logfail';
 let S;
 function convSets(day){if(day.sets){const o={};for(const[k,arr] of Object.entries(day.sets))o[k]=arr.map(a=>Array.isArray(a)?({w:a[0],r:a[1],rir:a[2]??null,done:true}):a);day.sets=o}return day}
-function emptyState(){return{v:1,weights:{},days:{},nutrition:{},created:new Date().toISOString()}}
+function emptyState(){return{v:1,weights:{},days:{},nutrition:{},food:[],alcohol:[],created:new Date().toISOString()}}
 function applyData(data){
   // Persönliche Daten-Datei (kind: sportify-daten) oder komplettes Backup (v:1)
   if(data&&data.kind==='sportify-daten'){
@@ -435,7 +446,7 @@ function applyData(data){
     S.lastUpdate=data.exported||TODAY;
   }else if(data&&data.v===1&&data.days){S=data}
   else throw new Error('Unbekanntes Dateiformat');
-  bindData();migrateData();save();
+  ensureLogs();bindData();migrateData();save();
 }
 function mergeGarmin(a,b){if(!b)return a||null;if(!a)return JSON.parse(JSON.stringify(b));const o={...a,...b};
   const by=(x,y,key)=>{const m=new Map();for(const r of (x||[]))m.set(key(r),r);for(const r of (y||[]))m.set(key(r),r);return [...m.values()].sort((p,q)=>key(p)<key(q)?-1:key(p)>key(q)?1:0)};
@@ -458,9 +469,10 @@ function installPlanExercises(){if(typeof EX_BASE==='undefined')return;
   for(const p of PLAN.phases||[])if(p&&p.exercises)Object.assign(bag,p.exercises);
   for(const x of Object.values(PLAN.exceptions||PLAN.dayOverrides||{}))if(x&&x.exercises)Object.assign(bag,x.exercises);
   for(const[id,def] of Object.entries(bag)){if(id==='__proto__'||id==='constructor'||id==='prototype')continue;EX[id]=Object.assign({},EX[id]||{n:id,m:[],how:[],cues:[]},def)}}
+function ensureLogs(){if(!S)return;if(!Array.isArray(S.food))S.food=[];if(!Array.isArray(S.alcohol))S.alcohol=[];if(!S.nutrition)S.nutrition={};S.logMeta=S.logMeta||{legacy:{}}}
 function load(){try{const t=LS.getItem(KEY);if(t)S=JSON.parse(t)}catch(e){}
   if(!S||!S.plan){if(EMBED&&UID==='tino'){applyData(EMBED);return}if(!S)S=emptyState()}
-  bindData();migrateData()}
+  ensureLogs();bindData();migrateData()}
 function save(){try{LS.setItem(KEY,JSON.stringify(S))}catch(e){toast('Speichern fehlgeschlagen')}}
 function day(d){return S.days[d]||(S.days[d]={})}
 function peek(d){return S.days[d]||{}}
@@ -1399,14 +1411,38 @@ function renderGarmin(){
   $('#view').innerHTML=h;loadBadges();
 }
 // ===== Ernährung =====
+function nowHM(){const n=new Date();return pad(n.getHours())+':'+pad(n.getMinutes())}
+function foodDraft(){FOOD_FORM=FOOD_FORM||{id:null,date:CUR,time:nowHM(),what:'',protein:'',healthy:null,homeCooked:null};return FOOD_FORM}
+function alcDraft(){ALC_FORM=ALC_FORM||{id:null,date:CUR,drinks:1};return ALC_FORM}
+let FOOD_FORM=null,ALC_FORM=null;
+function ynChips(act,val){return `<div class="yn"><button type="button" class="chip ${val===true?'on':''}" data-act="${act}" data-v="1">Ja</button><button type="button" class="chip ${val===false?'on':''}" data-act="${act}" data-v="0">Nein</button></div>`}
 function renderErnaehrung(){
+  ensureLogs();
   const d=CUR,n=S.nutrition[d]||{},g=GARMIN?GARMIN.days.find(x=>x.date===d):null;
+  const foods=(S.food||[]).filter(x=>x&&!x.deleted&&x.date===d).sort((a,b)=>String(a.time||'').localeCompare(String(b.time||'')));
+  const drinks=(S.alcohol||[]).filter(x=>x&&!x.deleted&&x.date===d);
+  const ff=foodDraft(),af=alcDraft();
   let h=`<div class="card"><h2>Ernährung</h2><div class="mut small">Vegetarisch · Ziel Eiweiß ~${PLAN.goal.protein} g/Tag. Schick Sporty Fotos deiner Mahlzeiten im Chat – die Schätzungen kannst du hier importieren.</div>
   <div class="row sp" style="margin-top:8px"><button class="iconbtn" data-act="day" data-d="-1">‹</button><b>${WD[parse(d).getDay()]} ${de(d)}</b><button class="iconbtn" data-act="day" data-d="1">›</button></div>
   <div class="grid2" style="margin-top:8px"><div><div class="lbl">kcal</div>${stepper('nu',n.kcal??'–','kcal','data-f="kcal"')}</div><div><div class="lbl">Eiweiß</div>${stepper('nu',n.protein??'–','g','data-f="protein"')}</div></div>
   <div style="height:8px;background:var(--chip);border-radius:4px;overflow:hidden;margin-top:10px"><i style="display:block;height:100%;width:${Math.min(100,(n.protein||0)/PLAN.goal.protein*100)}%;background:var(--acc)"></i></div><div class="mut small">${n.protein||0} / ${PLAN.goal.protein} g Eiweiß</div>
   ${g?`<div class="kv" style="margin-top:6px"><span>Garmin-Verbrauch ${g.is_partial?'(bisher)':''}</span><span>${g.total_calories} kcal</span></div>${n.kcal?`<div class="kv"><span>Bilanz</span><span>${n.kcal-g.total_calories>0?'+':''}${n.kcal-g.total_calories} kcal</span></div>`:''}`:''}
   ${(n.meals||[]).map(m=>`<div class="kv"><span>${esc(m.name||'')}</span><span>${m.kcal??'–'} kcal · ${m.protein??'–'} g</span></div>`).join('')}</div>
+  <div class="card"><h3>${ff.id?'Essen bearbeiten':'Essen eintragen'}</h3>
+  <div class="grid2"><div><div class="lbl">Datum</div><input id="fdDate" type="date" value="${esc(ff.date)}"></div><div><div class="lbl">Uhrzeit</div><input id="fdTime" type="time" value="${esc(ff.time||'')}"></div></div>
+  <div class="lbl">Was gegessen</div><input id="fdWhat" value="${esc(ff.what||'')}" placeholder="z. B. Linsensuppe mit Brot" autocomplete="off">
+  <div class="lbl">Eiweiß in g (optional)</div><input id="fdProt" inputmode="decimal" value="${ff.protein==null||ff.protein===''?'':esc(String(ff.protein).replace('.',','))}" placeholder="z. B. 28">
+  <div class="lbl">Gesund?</div>${ynChips('fdhealthy',ff.healthy)}
+  <div class="lbl">Selbst gekocht?</div>${ynChips('fdhome',ff.homeCooked)}
+  <button class="btn" style="margin-top:12px" data-act="fdsave">${ff.id?'Änderung speichern':'Essen speichern'}</button>
+  ${ff.id?'<button class="btn sec" style="margin-top:8px" data-act="fdcancel">Abbrechen</button>':''}
+  ${foods.length?foods.map(x=>`<div class="fooditem"><div class="row sp"><b>${esc(x.time||'')} ${esc(x.what||'')}</b><span class="mut small">${x.protein!=null?nf(x.protein)+' g':''}</span></div><div class="mut small">${x.healthy===true?'gesund':x.healthy===false?'nicht gesund':'gesund unbekannt'} · ${x.homeCooked===true?'selbst gekocht':x.homeCooked===false?'nicht selbst gekocht':'Kochen unbekannt'}</div><div class="grid2" style="margin-top:8px"><button class="btn sec" data-act="fdedit" data-v="${esc(x.id)}">Bearbeiten</button><button class="btn sec" data-act="fddel" data-v="${esc(x.id)}">Löschen</button></div></div>`).join(''):'<div class="mut small" style="margin-top:10px">Noch kein Essen an diesem Tag.</div>'}</div>
+  <div class="card"><h3>${af.id?'Alkohol bearbeiten':'Alkohol eintragen'}</h3>
+  <div class="lbl">Datum</div><input id="alDate" type="date" value="${esc(af.date)}">
+  <div class="lbl">Anzahl Getränke</div>${stepper('alcdrinks',af.drinks,'','')}
+  <button class="btn" style="margin-top:12px" data-act="alsave">${af.id?'Änderung speichern':'Alkohol speichern'}</button>
+  ${af.id?'<button class="btn sec" style="margin-top:8px" data-act="alcancel">Abbrechen</button>':''}
+  ${drinks.length?drinks.map(x=>`<div class="fooditem"><div class="row sp"><b>${x.drinks} Getränk${x.drinks===1?'':'e'}</b><span class="mut small">${de(x.date,false)}</span></div><div class="grid2" style="margin-top:8px"><button class="btn sec" data-act="aledit" data-v="${esc(x.id)}">Bearbeiten</button><button class="btn sec" data-act="aldel" data-v="${esc(x.id)}">Löschen</button></div></div>`).join(''):'<div class="mut small" style="margin-top:10px">Kein Alkohol an diesem Tag eingetragen.</div>'}</div>
   <div class="card"><h3>Schätzung von Sporty importieren</h3><div class="mut small">Text aus dem Chat hier einfügen, z. B. <code>{"nutrition":{"2026-10-19":{"kcal":1900,"protein":140,"meals":[{"name":"Skyr-Bowl","kcal":450,"protein":40}]}}}</code></div><textarea id="nuin" placeholder='{"nutrition":{…}}'></textarea><button class="btn" style="margin-top:8px" data-act="nuimport">Importieren</button></div>`;
   const ks=Object.keys(S.nutrition).sort().reverse().slice(0,14);
   if(ks.length)h+=`<div class="card"><h3>Verlauf</h3>${ks.map(k=>`<div class="kv"><span>${de(k,false)}</span><span>${S.nutrition[k].kcal??'–'} kcal · ${S.nutrition[k].protein??'–'} g</span></div>`).join('')}</div>`;
@@ -1480,7 +1516,16 @@ function renderCard(exId){
   if(!it)return render();
   const y=getY();els[0].outerHTML=exCard(it,d,idx);if(Math.abs(getY()-y)>1)setY(y);
 }
+let SKIP_FORM_CAPTURE=false;
+function captureFoodForms(){
+  if(SKIP_FORM_CAPTURE||TAB!=='ernaehrung')return;
+  const fd=$('#fdDate');if(fd&&FOOD_FORM){FOOD_FORM.date=fd.value||FOOD_FORM.date;FOOD_FORM.time=($('#fdTime')||{}).value||FOOD_FORM.time;FOOD_FORM.what=($('#fdWhat')||{}).value;FOOD_FORM.protein=($('#fdProt')||{}).value}
+  const ad=$('#alDate');if(ad&&ALC_FORM){ALC_FORM.date=ad.value||ALC_FORM.date}
+}
+function renderKeepingForms(){SKIP_FORM_CAPTURE=true;try{render()}finally{SKIP_FORM_CAPTURE=false}}
 function renderView(){
+  captureFoodForms();
+  paintSyncNote();
   $('#hdrSub').textContent=(UID!=='tino'?uName()+' · ':'')+WDL[parse(TODAY).getDay()]+', '+parse(TODAY).getDate()+'. '+MON[parse(TODAY).getMonth()];
   if(!USER){$('#view').innerHTML=userPicker();return}
   document.querySelectorAll('nav.tabs button').forEach(b=>{const on=b.dataset.tab===TAB;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
@@ -1533,7 +1578,7 @@ document.addEventListener('click',e=>{
   // Start-Knopf des gerade laufenden Timers = Pause/Weiter (statt Neustart von vorn)
   if(t.hasAttribute('data-tsrc')&&RUN&&!RUN.done&&RUN.src===timerSrcOf(t)){togglePause();return}
   switch(a){
-    case 'day':CUR=addDays(CUR,+dd);FOCUS=null;render();break;
+    case 'day':captureFoodForms();CUR=addDays(CUR,+dd);FOCUS=null;if(FOOD_FORM&&!FOOD_FORM.id)FOOD_FORM.date=CUR;if(ALC_FORM&&!ALC_FORM.id)ALC_FORM.date=CUR;renderKeepingForms();break;
     case 'today':CUR=TODAY;render();break;
     case 'paste':pasteUpdate();break;
     case 'pasteok':applyUpdate($('#updTxt').value).catch(err=>alert('Update fehlgeschlagen: '+err.message));break;
@@ -1600,8 +1645,20 @@ document.addEventListener('click',e=>{
     case 'cal':{const[y,m]=CALM.split('-').map(Number);const n=new Date(y,m-1+(+dd),1,12);CALM=iso(n).slice(0,7);render();break}
     case 'calday':CALSEL=v;render();break;
     case 'goto':CUR=v;closeSheet();setTab('training');break;
-    case 'nu':{const n=S.nutrition[d]=S.nutrition[d]||{};const f=t.dataset.f;let x=n[f]??(f==='kcal'?1800:100);const ap=x=>{n[f]=Math.max(0,x);n.src=n.src||'manuell';save();render()};if(dd==='edit'){numEdit(f==='kcal'?'kcal':'Eiweiß (g)',x,false,ap);break}x+=(+dd)*(f==='kcal'?50:5);ap(x);break}
-    case 'nuimport':{try{let t2=$('#nuin').value.trim();const m=t2.match(/\{[\s\S]*\}/);const o=JSON.parse(m?m[0]:t2);const nu=o.nutrition||o;let c=0;for(const[k,x] of Object.entries(nu)){if(!/^\d{4}-\d\d-\d\d$/.test(k))continue;S.nutrition[k]={...x,src:'Sporty'};c++}save();toast(c+' Tag(e) importiert');render()}catch(e){alert('Konnte den Text nicht lesen: '+e.message)}break}
+    case 'nu':{const n=S.nutrition[d]=S.nutrition[d]||{};const f=t.dataset.f;let x=n[f]??(f==='kcal'?1800:100);const ap=x=>{n[f]=Math.max(0,x);n.src=n.src||'manuell';save();queueLegacyDay(d);render()};if(dd==='edit'){numEdit(f==='kcal'?'kcal':'Eiweiß (g)',x,false,ap);break}x+=(+dd)*(f==='kcal'?50:5);ap(x);break}
+    case 'nuimport':{try{let t2=$('#nuin').value.trim();const m=t2.match(/\{[\s\S]*\}/);const o=JSON.parse(m?m[0]:t2);const nu=o.nutrition||o;let c=0;for(const[k,x] of Object.entries(nu)){if(!/^\d{4}-\d\d-\d\d$/.test(k))continue;S.nutrition[k]={...x,src:'Sporty'};queueLegacyDay(k);c++}save();toast(c+' Tag(e) importiert');render()}catch(e){alert('Konnte den Text nicht lesen: '+e.message)}break}
+    case 'fdhealthy':captureFoodForms();foodDraft().healthy=v==='1';foodDraft().touched=true;render();break;
+    case 'fdhome':captureFoodForms();foodDraft().homeCooked=v==='1';foodDraft().touched=true;render();break;
+    case 'fdsave':saveFoodEntry();break;
+    case 'fdedit':{const x=(S.food||[]).find(z=>z.id===v);if(!x)break;FOOD_FORM={id:x.id,date:x.date,time:x.time||'',what:x.what||'',protein:x.protein==null?'':x.protein,healthy:x.healthy,homeCooked:x.homeCooked,touched:true};renderKeepingForms();break}
+    case 'fdcancel':FOOD_FORM=null;renderKeepingForms();break;
+    case 'fddel':deleteFoodEntry(v);break;
+    case 'alcdrinks':{captureFoodForms();const f=alcDraft();let x=f.drinks??1;if(dd==='edit'){numEdit('Getränke',x,false,y=>{f.drinks=Math.max(0,Math.round(y));f.touched=true;render()});break}f.drinks=Math.max(0,(+x||0)+(+dd));f.touched=true;render();break}
+    case 'alsave':saveAlcoholEntry();break;
+    case 'aledit':{const x=(S.alcohol||[]).find(z=>z.id===v);if(!x)break;ALC_FORM={id:x.id,date:x.date,drinks:x.drinks,touched:true};renderKeepingForms();break}
+    case 'alcancel':ALC_FORM=null;renderKeepingForms();break;
+    case 'aldel':deleteAlcoholEntry(v);break;
+    case 'syncretry':retryLogSync();break;
   }
 });
 document.addEventListener('input',e=>{const t=e.target;const a=t.dataset.act;if(!a)return;const d=CUR;
@@ -1665,7 +1722,7 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.
 
 // ===== Sporty-Empfang (Webhook) =====
 // URL + Schlüssel nur in localStorage (eigener Key, nicht im Export/Backup, nie im Repo).
-const APP_VER='20261108-1415';
+const APP_VER='20261229-0618';
 const HOOK_KEY='sportify.hook',OUTBOX_KEY='sportify.outbox';
 // Modus „gh“ (Standard): Einheit als Datei ins private Repo tinofavetto/sportify-logs. Modus „hook“: Webhook (unter „Erweitert“).
 const GH_REPO='tinofavetto/sportify-logs';
@@ -1773,9 +1830,9 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
     if(!tok){$('#ghRes').innerHTML='<div class="banner bad small">Bitte den GitHub-Schlüssel einfügen (beginnt mit github_pat_).</div>';return}
     if(/\s/.test(tok)){$('#ghRes').innerHTML='<div class="banner bad small">Der Schlüssel enthält Leerzeichen – bitte nur den Schlüssel einfügen.</div>';return}
     const c={mode:'gh',token:tok};
-    if(a==='ghsave'){setHookCfg(c);hookSheet('<div class="banner info small">Gespeichert ✓ – jetzt „Test senden“ tippen.</div>');flushOutbox();return}
+    if(a==='ghsave'){setHookCfg(c);hookSheet('<div class="banner info small">Gespeichert ✓ – jetzt „Test senden“ tippen.</div>');flushOutbox();syncLogsSoon(true);return}
     $('#ghRes').innerHTML='<div class="mut small">Verbinde mit GitHub …</div>';
-    try{await sendPayload({app:'sportify',type:'test',version:APP_VER,sentAt:new Date().toISOString()},c);setHookCfg(c);$('#ghRes').innerHTML='<div class="banner info small"><b>✓ Verbunden</b> – Testdatei in sportify-logs geschrieben. Gespeichert.</div>';flushOutbox()}
+    try{await sendPayload({app:'sportify',type:'test',version:APP_VER,sentAt:new Date().toISOString()},c);setHookCfg(c);$('#ghRes').innerHTML='<div class="banner info small"><b>✓ Verbunden</b> – Testdatei in sportify-logs geschrieben. Gespeichert.</div>';flushOutbox();syncLogsSoon(true)}
     catch(err){$('#ghRes').innerHTML=`<div class="banner bad small"><b>Nicht verbunden:</b> ${esc(err.message)}</div>`}}
   else if(a==='hksave'){try{const c=readHookForm();setHookCfg(c);hookSheet('<div class="banner info small">Gespeichert ✓ – jetzt „Test senden“ tippen.</div>');flushOutbox()}catch(err){$('#hkRes').innerHTML=`<div class="banner bad small">${esc(err.message)}</div>`}}
   else if(a==='hktest'){let c;try{c=readHookForm()}catch(err){$('#hkRes').innerHTML=`<div class="banner bad small">${esc(err.message)}</div>`;return}
@@ -1787,9 +1844,9 @@ document.addEventListener('click',async e=>{const t=e.target.closest('[data-act]
   else if(a==='pushoff')pushDisable();
   else if(a==='savesend')saveAndSend(CUR);
 });
-window.addEventListener('online',()=>flushOutbox());
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)flushOutbox()});
-setTimeout(()=>flushOutbox(),1500);
+window.addEventListener('online',()=>{flushOutbox();syncLogsSoon(true)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){flushOutbox();syncLogsSoon()}});
+setTimeout(()=>{flushOutbox();syncLogsSoon(true)},1500);
 
 // ===== 🔔 Web Push (Sporty → iPhone) =====
 // Nur öffentlicher VAPID-Schlüssel hier; der private liegt nur bei Sporty. Abo wird als push/subscriptions/<id>.json in sportify-logs gespeichert.
@@ -1964,6 +2021,166 @@ function garminHrFill(){if(!S||!S.days||!GARMIN||!GARMIN.activities||!PLAN)retur
   if(hookCfg()){const q=outbox();let n=0;for(const d of changed){const dy=S.days[d];if(!dy.sentAt)continue;const p=sessionPayload(d);q[p.session.id]=p;n++}
     if(n){setOutbox(q);flushOutbox(true)}}
   return true}
+
+// ===== Essen / Alkohol / Nachzug nach sportify-logs =====
+let LOG_BUSY=false,BACKFILL_BUSY=false;
+function logGh(){const c=hookCfg();return c&&c.mode==='gh'&&c.token?c:null}
+function logClient(){const c=logGh();if(!c)return null;return SportifyLogs.createGithub({repo:GH_REPO,fetch:(u,o)=>fetch(u,o),getToken:()=>c.token,getUid:()=>UID})}
+function logQueue(){return SportifyLogs.readQueue(LS,LOG_Q)}
+function setLogFail(msg){if(msg)LS.setItem(LOG_FAIL,JSON.stringify({msg,at:new Date().toISOString()}));else LS.removeItem(LOG_FAIL)}
+function logFail(){try{return JSON.parse(LS.getItem(LOG_FAIL)||'null')}catch(e){return null}}
+function pendingLogCount(){return Object.keys(logQueue()).length}
+function localOnlyLogs(){ensureLogs();return (S.food||[]).some(x=>x&&!x.uploaded)||(S.alcohol||[]).some(x=>x&&!x.uploaded)||Object.keys(S.nutrition||{}).some(d=>nutritionHasData(S.nutrition[d])&&!(S.logMeta.legacy[d]&&S.logMeta.legacy[d].uploadedAt))}
+function nutritionHasData(n){return !!(n&&(n.kcal!=null||n.protein!=null||(n.meals&&n.meals.length)))}
+function paintSyncNote(){
+  const el=$('#syncNote');if(!el)return;
+  if(!S||!USER){el.className='syncnote hidden';el.innerHTML='';return}
+  ensureLogs();
+  const pending=pendingLogCount(),fail=logFail(),gh=logGh();
+  if(!gh){
+    if(localOnlyLogs()||pending){el.className='syncnote warn';el.innerHTML='<b>Nicht hochgeladen.</b> Essen, Alkohol und alte Ernährungstage liegen nur auf diesem Handy. Sporty-Empfang im Menü (⋯) einrichten, dann gehen sie nach sportify-logs.';return}
+    el.className='syncnote hidden';el.innerHTML='';return
+  }
+    if(pending||fail){
+    el.classList.remove('hidden');
+    el.className='syncnote bad';
+    el.innerHTML=`<b>Noch nicht bei GitHub gespeichert.</b> ${pending?pending+' Eintrag'+(pending===1?'':'e')+' warten auf den Upload.':'Der letzte Upload ist fehlgeschlagen.'} Die Einträge bleiben auf dem Handy und werden später erneut geschickt.${fail&&fail.msg?'<div class="small" style="margin-top:4px">'+esc(fail.msg)+'</div>':''}<button class="btn" data-act="syncretry">Jetzt erneut senden</button>`;
+    return
+  }
+  el.className='syncnote hidden';el.innerHTML='';
+}
+function queueLog(kind,rec,createOnly){
+  const payload=SportifyLogs.publicPayload(rec,APP_VER);
+  SportifyLogs.enqueue(LS,LOG_Q,{kind,id:rec.id,path:rec.path,payload,message:'Sportify '+kind+' '+rec.id,createOnly:!!createOnly,updatedAt:rec.updatedAt});
+}
+function queueLegacyDay(date){
+  ensureLogs();
+  const n=S.nutrition[date];if(!nutritionHasData(n))return;
+  const prev=S.logMeta.legacy[date];
+  const fp=JSON.stringify({kcal:n.kcal??null,protein:n.protein??null,meals:n.meals||null,src:n.src||null});
+  if(prev&&prev.fp===fp&&prev.uploadedAt)return;
+  const updatedAt=(prev&&prev.fp===fp&&prev.updatedAt)?prev.updatedAt:SportifyLogs.isoNow();
+  const rec=SportifyLogs.legacyRecord(date,n,updatedAt,prev);
+  S.logMeta.legacy[date]={id:rec.id,path:rec.path,updatedAt,fp,uploadedAt:prev&&prev.uploadedAt||null};
+  save();queueLog('legacy',rec);syncLogsSoon();
+}
+function markUploaded(item){
+  ensureLogs();
+  if(item.kind==='food'){const x=S.food.find(z=>z.id===item.id);if(x&&x.updatedAt===item.updatedAt){x.uploaded=true;save()}}
+  if(item.kind==='alcohol'){const x=S.alcohol.find(z=>z.id===item.id);if(x&&x.updatedAt===item.updatedAt){x.uploaded=true;save()}}
+  if(item.kind==='legacy'){const date=item.payload&&item.payload.date;if(date&&S.logMeta.legacy[date]&&S.logMeta.legacy[date].updatedAt===item.updatedAt){S.logMeta.legacy[date].uploadedAt=new Date().toISOString();save()}}
+  if(item.kind==='session'&&item.date&&S.days[item.date]){S.days[item.date].sentAt=S.days[item.date].sentAt||new Date().toISOString();S.days[item.date].sentRev=item.payload&&item.payload.session&&item.payload.session.revision||1;save()}
+}
+async function flushLogQueue(){
+  const gh=logClient();if(!gh||LOG_BUSY)return;
+  if(!pendingLogCount()){setLogFail(null);paintSyncNote();return}
+  LOG_BUSY=true;
+  try{
+    const r=await SportifyLogs.flushQueue({storage:LS,key:LOG_Q,github:gh,onSuccess:markUploaded});
+    if(r.failed){setLogFail(r.lastError&&r.lastError.message||'Upload fehlgeschlagen');}
+    else setLogFail(null);
+  }catch(e){setLogFail(e&&e.message||'Upload fehlgeschlagen')}
+  finally{LOG_BUSY=false;paintSyncNote();if(TAB==='ernaehrung'){/* banner only */}}
+}
+function readFoodForm(){
+  captureFoodForms();
+  const f=foodDraft();
+  const protein=f.protein===''||f.protein==null?null:num(f.protein);
+  return {id:f.id,date:f.date,time:f.time,what:(f.what||'').trim(),protein,healthy:f.healthy,homeCooked:f.homeCooked};
+}
+function saveFoodEntry(){
+  ensureLogs();
+  const input=readFoodForm();
+  const err=SportifyLogs.validateFoodInput(input);if(err){toast(err);return}
+  const updatedAt=SportifyLogs.isoNow();
+  let rec;
+  if(input.id){
+    const i=S.food.findIndex(x=>x.id===input.id);if(i<0)return;
+    rec=SportifyLogs.foodRecord({...input,id:input.id,updatedAt,deleted:false},S.food[i]);
+    rec.uploaded=false;S.food[i]=rec;
+  }else{
+    rec=SportifyLogs.foodRecord({...input,id:SportifyLogs.newId('food'),updatedAt,deleted:false});
+    rec.uploaded=false;S.food.push(rec);
+  }
+  save();FOOD_FORM=null;
+  if(!logGh()){paintSyncNote();render();toast('Lokal gespeichert – nicht hochgeladen');return}
+  queueLog('food',rec);render();flushLogQueue();
+}
+function deleteFoodEntry(id){
+  const i=(S.food||[]).findIndex(x=>x.id===id);if(i<0)return;
+  if(!confirm('Diesen Essenseintrag löschen?'))return;
+  const rec=SportifyLogs.markDeleted(S.food[i],SportifyLogs.isoNow());rec.uploaded=false;S.food[i]=rec;save();
+  if(FOOD_FORM&&FOOD_FORM.id===id)FOOD_FORM=null;
+  if(!logGh()){paintSyncNote();render();toast('Lokal gelöscht – nicht hochgeladen');return}
+  queueLog('food',rec);render();flushLogQueue();
+}
+function saveAlcoholEntry(){
+  ensureLogs();captureFoodForms();
+  const f=alcDraft();
+  const input={id:f.id,date:f.date,drinks:f.drinks};
+  const err=SportifyLogs.validateAlcoholInput(input);if(err){toast(err);return}
+  const updatedAt=SportifyLogs.isoNow();
+  let rec;
+  if(input.id){
+    const i=S.alcohol.findIndex(x=>x.id===input.id);if(i<0)return;
+    rec=SportifyLogs.alcoholRecord({...input,updatedAt,deleted:false},S.alcohol[i]);
+    rec.uploaded=false;S.alcohol[i]=rec;
+  }else{
+    rec=SportifyLogs.alcoholRecord({...input,id:SportifyLogs.newId('alc'),updatedAt,deleted:false});
+    rec.uploaded=false;S.alcohol.push(rec);
+  }
+  save();ALC_FORM=null;
+  if(!logGh()){paintSyncNote();render();toast('Lokal gespeichert – nicht hochgeladen');return}
+  queueLog('alcohol',rec);render();flushLogQueue();
+}
+function deleteAlcoholEntry(id){
+  const i=(S.alcohol||[]).findIndex(x=>x.id===id);if(i<0)return;
+  if(!confirm('Diesen Alkoholeintrag löschen?'))return;
+  const rec=SportifyLogs.markDeleted(S.alcohol[i],SportifyLogs.isoNow());rec.uploaded=false;S.alcohol[i]=rec;save();
+  if(ALC_FORM&&ALC_FORM.id===id)ALC_FORM=null;
+  if(!logGh()){paintSyncNote();render();toast('Lokal gelöscht – nicht hochgeladen');return}
+  queueLog('alcohol',rec);render();flushLogQueue();
+}
+function backfillState(){try{return JSON.parse(LS.getItem(BACKFILL_KEY)||'null')}catch(e){return null}}
+function setBackfillState(s){LS.setItem(BACKFILL_KEY,JSON.stringify(s))}
+function outboxDates(){const s=new Set();for(const p of Object.values(outbox())){if(p&&p.session&&p.session.date)s.add(p.session.date)}return s}
+async function runBackfill(){
+  const gh=logClient();if(!gh||BACKFILL_BUSY||!S)return;
+  const st=backfillState()||{};
+  if(st.done)return;
+  BACKFILL_BUSY=true;
+  try{
+    ensureLogs();
+    for(const date of Object.keys(S.nutrition||{}))queueLegacyDay(date);
+    for(const rec of S.food||[]){if(rec&&!rec.uploaded)queueLog('food',rec)}
+    for(const rec of S.alcohol||[]){if(rec&&!rec.uploaded)queueLog('alcohol',rec)}
+    if(S.plan){
+      let listing=[];
+      try{listing=await gh.list('sessions')}catch(e){setLogFail(e&&e.message||'sessions/ konnte nicht gelesen werden');paintSyncNote();return}
+      const remote=SportifyLogs.remoteSessionDates(listing);
+      const queued=outboxDates();
+      for(const date of Object.keys(S.days||{}).sort()){
+        const dy=S.days[date];
+        if(!SportifyLogs.shouldBackfillTrainingDay(date,dy,remote,{seedDate:SEED_DATE,outboxDates:queued}))continue;
+        const p=sessionPayload(date);
+        const path=sessionPath(p.session);
+        SportifyLogs.enqueue(LS,LOG_Q,{kind:'session',id:p.session.id,path,payload:p,message:'Sportify '+p.session.date+' '+p.session.name,createOnly:true,updatedAt:p.sentAt,date});
+      }
+    }
+    await flushLogQueue();
+    if(!pendingLogCount())setBackfillState({done:true,at:new Date().toISOString()});
+    else setBackfillState({done:false,at:new Date().toISOString()});
+  }catch(e){setLogFail(e&&e.message||'Nachzug fehlgeschlagen');paintSyncNote()}
+  finally{BACKFILL_BUSY=false}
+}
+async function retryLogSync(){toast('Sende erneut …');await flushLogQueue();await runBackfill();paintSyncNote();if(!pendingLogCount()&&!logFail())toast('Hochgeladen ✓')}
+function syncLogsSoon(force){
+  paintSyncNote();
+  if(!logGh())return;
+  flushLogQueue();
+  const st=backfillState();
+  if(force||!st||!st.done)runBackfill();
+}
 
 </script>
 </body>
