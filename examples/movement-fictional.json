@@ -1,0 +1,17 @@
+{
+  "kind": "sportify-movement",
+  "id": "garmin-900001",
+  "date": "2026-04-17",
+  "updatedAt": "2026-04-17T08:10:00.000Z",
+  "type": "cardio",
+  "durationMin": 22,
+  "distance": 1.03,
+  "hr": 86,
+  "hrMax": 110,
+  "garminActivityId": 900001,
+  "deleted": false,
+  "note": "Fiktiver Spaziergang, von Garmin übernommen",
+  "coach": null,
+  "app": "sportify",
+  "version": "20261229-0806"
+}

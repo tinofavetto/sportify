@@ -1,0 +1,25 @@
+{
+  "kind": "sportify-history",
+  "id": "history-2026-03-02",
+  "date": "2026-03-02",
+  "updatedAt": "2026-03-02T18:00:00.000Z",
+  "type": "A",
+  "deleted": false,
+  "exercises": [
+    {
+      "id": "fiktiv-bein",
+      "name": "Fiktive Beinpresse",
+      "sets": [
+        {"weight": 40, "reps": 10, "rir": 2, "done": true},
+        {"weight": 40, "reps": 9, "rir": 1, "done": true}
+      ]
+    }
+  ],
+  "note": "Fiktiver alter Trainingstag",
+  "coach": null,
+  "weight": 80.5,
+  "back": null,
+  "soreness": "leicht",
+  "app": "sportify",
+  "version": "20261229-0806"
+}

@@ -1,0 +1,29 @@
+{
+  "app": "sportify",
+  "version": "20261229-0806",
+  "sentAt": "2026-04-14T06:05:00.000Z",
+  "kind": "new",
+  "session": {
+    "id": "sportify-2026-04-14-fikt2",
+    "revision": 1,
+    "date": "2026-04-14",
+    "type": "cardio",
+    "name": "Fiktiv Incline Walk",
+    "exercises": [],
+    "feedback": {"gefuehl": 3, "energie": "mittel", "notiz": null},
+    "notiz": null,
+    "durationMin": null,
+    "modified": false,
+    "supersaetze": true,
+    "extras": [],
+    "cardio": {
+      "walkMin": 30,
+      "incline": 6,
+      "kmh": 5,
+      "done": true,
+      "hr": 118,
+      "hrMax": 129
+    }
+  },
+  "text": "Sportify Di 14.04.2026 · Fiktiv Incline Walk\nIncline Walk 30 Min · 5 km/h · Steigung 6 %"
+}

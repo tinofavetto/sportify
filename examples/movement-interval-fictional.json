@@ -1,0 +1,31 @@
+{
+  "kind": "sportify-movement",
+  "id": "garmin-900002",
+  "date": "2026-04-18",
+  "updatedAt": "2026-04-18T07:40:00.000Z",
+  "type": "interval",
+  "durationMin": 39,
+  "distance": 4.2,
+  "hr": 128,
+  "hrMax": 151,
+  "garminActivityId": 900002,
+  "garminActivityIds": [900002],
+  "kcal": 310,
+  "steps": 4200,
+  "deleted": false,
+  "note": "Fiktives Intervall, rekonstruiert",
+  "coach": "Fiktiver Coach-Text",
+  "interval": {
+    "rounds": [
+      {"incline": 8, "kmh": 5.5, "hr": 140},
+      {"incline": 9, "kmh": 5.5, "hr": 145}
+    ],
+    "done": true,
+    "hr": 128,
+    "hrMax": 151,
+    "reconstructed": true
+  },
+  "reconstructed": true,
+  "app": "sportify",
+  "version": "20261229-0806"
+}

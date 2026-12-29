@@ -92,7 +92,7 @@ Gespeicherte Tage, Gewichte und Geräte bleiben. Dieselbe `ex`-ID schreibt in de
 
 Der Service-Worker-Cache heißt nicht mehr `sportify-0d0b46b5` und enthält `plan-phase.js`. Nach dem Deploy einmal online öffnen, damit die neue Hülle installiert wird. Danach wählt die gecachte App die Phase aus dem bereits gespeicherten Plan, auch wenn GitHub nicht erreichbar ist. Ein älterer App-Stand ignoriert `phases` und `exceptions` still und zeigt nur den Basisplan.
 
-Die App-Version in „Daten“ und in gesendeten Einheiten ist `20261108-1415`. Ein Merge dieses Stands ist noch keine Veröffentlichung auf dem Handy.
+Die App-Version in „Daten“ und in gesendeten Einheiten steht in `APP_VER`. Ein Merge dieses Stands ist noch keine Veröffentlichung auf dem Handy.
 
 ## Verlauf und andere Profile
 

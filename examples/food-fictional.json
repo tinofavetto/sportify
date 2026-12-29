@@ -1,0 +1,17 @@
+{
+  "kind": "sportify-food",
+  "id": "food-fiktiv-linsensuppe",
+  "date": "2026-04-12",
+  "time": "12:30",
+  "what": "Fiktive Linsensuppe mit Vollkornbrot",
+  "protein": 28,
+  "healthy": true,
+  "homeCooked": true,
+  "legacy": false,
+  "deleted": false,
+  "updatedAt": "2026-04-12T10:30:00.000Z",
+  "kcal": null,
+  "meals": null,
+  "app": "sportify",
+  "version": "20261229-0806"
+}
