@@ -444,7 +444,7 @@ function applyData(data){
       if(!busy)for(const[f,v] of Object.entries(nx))if(cur[f]===undefined)cur[f]=v;
       if(nx.coach&&!cur.coach)cur.coach=nx.coach}
     S.lastUpdate=data.exported||TODAY;
-  }else if(data&&data.v===1&&data.days){S=data}
+  }else if(data&&data.v===1&&data.days){S=data;ensureLogs()}
   else throw new Error('Unbekanntes Dateiformat');
   ensureLogs();bindData();migrateData();save();
 }
@@ -469,7 +469,7 @@ function installPlanExercises(){if(typeof EX_BASE==='undefined')return;
   for(const p of PLAN.phases||[])if(p&&p.exercises)Object.assign(bag,p.exercises);
   for(const x of Object.values(PLAN.exceptions||PLAN.dayOverrides||{}))if(x&&x.exercises)Object.assign(bag,x.exercises);
   for(const[id,def] of Object.entries(bag)){if(id==='__proto__'||id==='constructor'||id==='prototype')continue;EX[id]=Object.assign({},EX[id]||{n:id,m:[],how:[],cues:[]},def)}}
-function ensureLogs(){if(!S)return;if(!Array.isArray(S.food))S.food=[];if(!Array.isArray(S.alcohol))S.alcohol=[];if(!S.nutrition)S.nutrition={};S.logMeta=S.logMeta||{legacy:{}}}
+function ensureLogs(){if(!S)return;if(typeof SportifyLogs!=='undefined')SportifyLogs.ensureLogState(S);else{if(!Array.isArray(S.food))S.food=[];if(!Array.isArray(S.alcohol))S.alcohol=[];if(!S.nutrition)S.nutrition={};S.logMeta=S.logMeta||{legacy:{}}}}
 function load(){try{const t=LS.getItem(KEY);if(t)S=JSON.parse(t)}catch(e){}
   if(!S||!S.plan){if(EMBED&&UID==='tino'){applyData(EMBED);return}if(!S)S=emptyState()}
   ensureLogs();bindData();migrateData()}
@@ -1722,7 +1722,7 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.
 
 // ===== Sporty-Empfang (Webhook) =====
 // URL + Schlüssel nur in localStorage (eigener Key, nicht im Export/Backup, nie im Repo).
-const APP_VER='20261229-0618';
+const APP_VER='20261229-0748';
 const HOOK_KEY='sportify.hook',OUTBOX_KEY='sportify.outbox';
 // Modus „gh“ (Standard): Einheit als Datei ins private Repo tinofavetto/sportify-logs. Modus „hook“: Webhook (unter „Erweitert“).
 const GH_REPO='tinofavetto/sportify-logs';
@@ -1788,15 +1788,18 @@ function sessionPayload(d){
 function outbox(){try{return JSON.parse(LS.getItem(OUTBOX_KEY)||'{}')}catch(e){return{}}}
 function setOutbox(o){Object.keys(o).length?LS.setItem(OUTBOX_KEY,JSON.stringify(o)):LS.removeItem(OUTBOX_KEY)}
 let FLUSHING=false;
-async function flushOutbox(quiet){if(FLUSHING||!hookCfg())return;const o=outbox();const ids=Object.keys(o);if(!ids.length)return;FLUSHING=true;let ok=0;
-  try{for(const id of ids){try{await sendPayload({...o[id],sentAt:new Date().toISOString(),retry:true});const q=outbox();delete q[id];setOutbox(q);ok++;const ss=o[id].session;if(ss&&S.days[ss.date]&&S.days[ss.date].sid===id){S.days[ss.date].sentRev=ss.revision;S.days[ss.date].sentAt=new Date().toISOString();save()}}catch(e){if(e.net)break}}}finally{FLUSHING=false}
+async function flushOutbox(quiet){if(FLUSHING||!hookCfg())return;const o=outbox();const ids=Object.keys(o);if(!ids.length){if(typeof paintSyncNote==='function')paintSyncNote();return}FLUSHING=true;let ok=0,fail=null;
+  try{for(const id of ids){try{await sendPayload({...o[id],sentAt:new Date().toISOString(),retry:true});const q=outbox();delete q[id];setOutbox(q);ok++;const ss=o[id].session;if(ss&&S.days[ss.date]&&S.days[ss.date].sid===id){S.days[ss.date].sentRev=ss.revision;S.days[ss.date].sentAt=new Date().toISOString();save()}}catch(e){fail=e;if(e.net)break}}}finally{FLUSHING=false}
+  if(fail&&typeof setLogFail==='function')setLogFail(fail.message||'Training noch nicht bei GitHub gespeichert');
+  else if(!Object.keys(outbox()).length&&typeof logFail==='function'&&typeof pendingLogCount==='function'&&!pendingLogCount()&&typeof setLogFail==='function')setLogFail(null);
+  if(typeof paintSyncNote==='function')paintSyncNote();
   if(ok&&TAB==='training')render();if(ok&&!quiet)toast(ok===1?'Nachgereicht: an Sporty gesendet ✓':ok+' Einheiten an Sporty nachgereicht ✓')}
 async function saveAndSend(d){
   const dy=day(d);if(!dy.type)dy.type=typeOf(d);dy.saved=new Date().toISOString();save();   // lokal immer zuerst
   if(!hookCfg()){toast('Gespeichert ✓ – Sporty-Empfang im Menü einrichten');shareText(sessionText(d));return}
   const p=sessionPayload(d);const q=outbox();q[p.session.id]=p;setOutbox(q);   // gleiche ID → ersetzt alte Version
-  try{await sendPayload(p);const q2=outbox();delete q2[p.session.id];setOutbox(q2);dy.sentRev=p.session.revision;dy.sentAt=p.sentAt;save();toast(p.kind==='update'?'Update an Sporty gesendet ✓':'An Sporty gesendet ✓');render()}
-  catch(e){toast('Nicht gesendet, wird erneut versucht');console.warn('Sportify send failed',e)}}
+  try{await sendPayload(p);const q2=outbox();delete q2[p.session.id];setOutbox(q2);dy.sentRev=p.session.revision;dy.sentAt=p.sentAt;save();if(typeof setLogFail==='function'&&!Object.keys(outbox()).length&&typeof pendingLogCount==='function'&&!pendingLogCount())setLogFail(null);if(typeof paintSyncNote==='function')paintSyncNote();toast(p.kind==='update'?'Update an Sporty gesendet ✓':'An Sporty gesendet ✓');render()}
+  catch(e){if(typeof setLogFail==='function')setLogFail(e&&e.message||'Training noch nicht bei GitHub gespeichert');if(typeof paintSyncNote==='function')paintSyncNote();toast('Nicht gesendet, wird erneut versucht');console.warn('Sportify send failed',e)}}
 function hookSheet(msg){const c0=hookCfg()||{},isGh=c0.mode==='gh'||!c0.url,c=c0.mode==='gh'?{}:c0;
   openSheet(`<div class="cfg"><h2>Sporty-Empfang einrichten</h2><div class="mut small">Einmalig: deinen GitHub-Schlüssel einfügen. Jede gespeicherte Einheit landet dann automatisch in deinem privaten Repo <b>sportify-logs</b>, dort liest Sporty sie. Der Schlüssel bleibt nur auf diesem iPhone (nicht im Export/Backup).</div>
   <div class="lbl">GitHub-Schlüssel</div><input id="ghTok" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${c0.mode==='gh'?'gespeichert – leer lassen = behalten':'github_pat_…'}">
@@ -1952,6 +1955,7 @@ async function loadGarmin(force){if(!uGarmin())return;const c=hookCfg();if(!c||c
     const data=JSON.parse(txt);if(!data||data.kind!=='sportify-update')return;
     applyData(data);
     try{if(garminHrFill())toast('⌚ Puls von Garmin ins Log übernommen')}catch(e){console.warn('garminHrFill',e)}
+    if(typeof syncLogsSoon==='function')syncLogsSoon(true);
     LS.setItem(GSYNC_KEY,JSON.stringify({sha:j.sha||null,updatedAt:data.updatedAt||data.exported||null,checkedAt:Date.now()}));
     if(!gsyncBusyUI())render();else{const h=$('#gsyncHint');if(h)h.outerHTML=gsyncHint()}
   }catch(e){/* offline o. ä.: still, letzter Stand bleibt */}
@@ -2030,21 +2034,23 @@ function logQueue(){return SportifyLogs.readQueue(LS,LOG_Q)}
 function setLogFail(msg){if(msg)LS.setItem(LOG_FAIL,JSON.stringify({msg,at:new Date().toISOString()}));else LS.removeItem(LOG_FAIL)}
 function logFail(){try{return JSON.parse(LS.getItem(LOG_FAIL)||'null')}catch(e){return null}}
 function pendingLogCount(){return Object.keys(logQueue()).length}
+function pendingTrainingCount(){return Object.keys(outbox()).length}
 function localOnlyLogs(){ensureLogs();return (S.food||[]).some(x=>x&&!x.uploaded)||(S.alcohol||[]).some(x=>x&&!x.uploaded)||Object.keys(S.nutrition||{}).some(d=>nutritionHasData(S.nutrition[d])&&!(S.logMeta.legacy[d]&&S.logMeta.legacy[d].uploadedAt))}
 function nutritionHasData(n){return !!(n&&(n.kcal!=null||n.protein!=null||(n.meals&&n.meals.length)))}
 function paintSyncNote(){
   const el=$('#syncNote');if(!el)return;
   if(!S||!USER){el.className='syncnote hidden';el.innerHTML='';return}
   ensureLogs();
-  const pending=pendingLogCount(),fail=logFail(),gh=logGh();
+  const pending=pendingLogCount(),train=pendingTrainingCount(),fail=logFail(),gh=logGh();
   if(!gh){
-    if(localOnlyLogs()||pending){el.className='syncnote warn';el.innerHTML='<b>Nicht hochgeladen.</b> Essen, Alkohol und alte Ernährungstage liegen nur auf diesem Handy. Sporty-Empfang im Menü (⋯) einrichten, dann gehen sie nach sportify-logs.';return}
+    if(localOnlyLogs()||pending||train){el.className='syncnote warn';el.innerHTML='<b>Nicht hochgeladen.</b> Essen, Alkohol, Training und alte Ernährungstage liegen nur auf diesem Handy. Sporty-Empfang im Menü (⋯) einrichten, dann gehen sie nach sportify-logs.';return}
     el.className='syncnote hidden';el.innerHTML='';return
   }
-    if(pending||fail){
+    if(pending||train||fail){
     el.classList.remove('hidden');
     el.className='syncnote bad';
-    el.innerHTML=`<b>Noch nicht bei GitHub gespeichert.</b> ${pending?pending+' Eintrag'+(pending===1?'':'e')+' warten auf den Upload.':'Der letzte Upload ist fehlgeschlagen.'} Die Einträge bleiben auf dem Handy und werden später erneut geschickt.${fail&&fail.msg?'<div class="small" style="margin-top:4px">'+esc(fail.msg)+'</div>':''}<button class="btn" data-act="syncretry">Jetzt erneut senden</button>`;
+    const n=pending+train;
+    el.innerHTML=`<b>Noch nicht bei GitHub gespeichert.</b> ${n?n+' Eintrag'+(n===1?'':'e')+' warten auf den Upload.':'Der letzte Upload ist fehlgeschlagen.'} Die Einträge bleiben auf dem Handy und werden später erneut geschickt.${fail&&fail.msg?'<div class="small" style="margin-top:4px">'+esc(fail.msg)+'</div>':''}<button class="btn" data-act="syncretry">Jetzt erneut senden</button>`;
     return
   }
   el.className='syncnote hidden';el.innerHTML='';
@@ -2064,23 +2070,42 @@ function queueLegacyDay(date){
   S.logMeta.legacy[date]={id:rec.id,path:rec.path,updatedAt,fp,uploadedAt:prev&&prev.uploadedAt||null};
   save();queueLog('legacy',rec);syncLogsSoon();
 }
+function queueMovementDays(){
+  ensureLogs();
+  for(const date of Object.keys(S.days||{}).sort()){
+    const dy=S.days[date];
+    if(!SportifyLogs.shouldUploadMovementDay(date,dy))continue;
+    const id=SportifyLogs.movementId(date,dy);
+    const prev=S.logMeta.movement[id];
+    const fp=SportifyLogs.movementFingerprint(date,dy);
+    if(prev&&prev.fp===fp&&prev.uploadedAt)continue;
+    const updatedAt=(prev&&prev.fp===fp&&prev.updatedAt)?prev.updatedAt:SportifyLogs.isoNow();
+    const rec=SportifyLogs.movementRecord(date,dy,updatedAt,prev);
+    S.logMeta.movement[id]={id:rec.id,path:rec.path,updatedAt,fp,uploadedAt:prev&&prev.fp===fp?prev.uploadedAt||null:null};
+    save();
+    queueLog('movement',rec);
+  }
+}
 function markUploaded(item){
   ensureLogs();
   if(item.kind==='food'){const x=S.food.find(z=>z.id===item.id);if(x&&x.updatedAt===item.updatedAt){x.uploaded=true;save()}}
   if(item.kind==='alcohol'){const x=S.alcohol.find(z=>z.id===item.id);if(x&&x.updatedAt===item.updatedAt){x.uploaded=true;save()}}
   if(item.kind==='legacy'){const date=item.payload&&item.payload.date;if(date&&S.logMeta.legacy[date]&&S.logMeta.legacy[date].updatedAt===item.updatedAt){S.logMeta.legacy[date].uploadedAt=new Date().toISOString();save()}}
+  if(item.kind==='movement'&&S.logMeta.movement[item.id]&&S.logMeta.movement[item.id].updatedAt===item.updatedAt){S.logMeta.movement[item.id].uploadedAt=new Date().toISOString();save()}
   if(item.kind==='session'&&item.date&&S.days[item.date]){S.days[item.date].sentAt=S.days[item.date].sentAt||new Date().toISOString();S.days[item.date].sentRev=item.payload&&item.payload.session&&item.payload.session.revision||1;save()}
 }
+let LOG_AGAIN=false;
 async function flushLogQueue(){
-  const gh=logClient();if(!gh||LOG_BUSY)return;
-  if(!pendingLogCount()){setLogFail(null);paintSyncNote();return}
+  const gh=logClient();if(!gh)return;
+  if(LOG_BUSY){LOG_AGAIN=true;return}
+  if(!pendingLogCount()){if(!pendingTrainingCount())setLogFail(null);paintSyncNote();return}
   LOG_BUSY=true;
   try{
     const r=await SportifyLogs.flushQueue({storage:LS,key:LOG_Q,github:gh,onSuccess:markUploaded});
     if(r.failed){setLogFail(r.lastError&&r.lastError.message||'Upload fehlgeschlagen');}
-    else setLogFail(null);
+    else if(!pendingTrainingCount())setLogFail(null);
   }catch(e){setLogFail(e&&e.message||'Upload fehlgeschlagen')}
-  finally{LOG_BUSY=false;paintSyncNote();if(TAB==='ernaehrung'){/* banner only */}}
+  finally{LOG_BUSY=false;paintSyncNote();if(LOG_AGAIN){LOG_AGAIN=false;flushLogQueue()}}
 }
 function readFoodForm(){
   captureFoodForms();
@@ -2154,29 +2179,32 @@ async function runBackfill(){
     for(const date of Object.keys(S.nutrition||{}))queueLegacyDay(date);
     for(const rec of S.food||[]){if(rec&&!rec.uploaded)queueLog('food',rec)}
     for(const rec of S.alcohol||[]){if(rec&&!rec.uploaded)queueLog('alcohol',rec)}
-    if(S.plan){
-      let listing=[];
-      try{listing=await gh.list('sessions')}catch(e){setLogFail(e&&e.message||'sessions/ konnte nicht gelesen werden');paintSyncNote();return}
-      const remote=SportifyLogs.remoteSessionDates(listing);
-      const queued=outboxDates();
-      for(const date of Object.keys(S.days||{}).sort()){
-        const dy=S.days[date];
-        if(!SportifyLogs.shouldBackfillTrainingDay(date,dy,remote,{seedDate:SEED_DATE,outboxDates:queued}))continue;
-        const p=sessionPayload(date);
-        const path=sessionPath(p.session);
-        SportifyLogs.enqueue(LS,LOG_Q,{kind:'session',id:p.session.id,path,payload:p,message:'Sportify '+p.session.date+' '+p.session.name,createOnly:true,updatedAt:p.sentAt,date});
-      }
+    queueMovementDays();
+    if(!S.plan){setBackfillState({done:false,at:new Date().toISOString(),reason:'plan'});await flushLogQueue();return}
+    let listing=[];
+    try{listing=await gh.list('sessions')}catch(e){setLogFail(e&&e.message||'sessions/ konnte nicht gelesen werden');paintSyncNote();return}
+    const remote=SportifyLogs.remoteSessionDates(listing);
+    const queued=outboxDates();
+    const queuedSessions=new Set(Object.values(logQueue()).filter(x=>x&&x.kind==='session'&&x.date).map(x=>x.date));
+    for(const date of Object.keys(S.days||{}).sort()){
+      const dy=S.days[date];
+      if(!SportifyLogs.shouldBackfillTrainingDay(date,dy,remote,{seedDate:SEED_DATE,outboxDates:queued,queuedDates:queuedSessions,today:TODAY}))continue;
+      const p=sessionPayload(date);
+      const path=sessionPath(p.session);
+      SportifyLogs.enqueue(LS,LOG_Q,{kind:'session',id:p.session.id,path,payload:p,message:'Sportify '+p.session.date+' '+p.session.name,createOnly:true,updatedAt:p.sentAt,date});
     }
     await flushLogQueue();
-    if(!pendingLogCount())setBackfillState({done:true,at:new Date().toISOString()});
-    else setBackfillState({done:false,at:new Date().toISOString()});
+    const deferred=SportifyLogs.deferredBackfillDates(S.days,{today:TODAY});
+    if(!pendingLogCount()&&!deferred.length)setBackfillState({done:true,at:new Date().toISOString()});
+    else setBackfillState({done:false,at:new Date().toISOString(),deferred});
   }catch(e){setLogFail(e&&e.message||'Nachzug fehlgeschlagen');paintSyncNote()}
   finally{BACKFILL_BUSY=false}
 }
-async function retryLogSync(){toast('Sende erneut …');await flushLogQueue();await runBackfill();paintSyncNote();if(!pendingLogCount()&&!logFail())toast('Hochgeladen ✓')}
+async function retryLogSync(){toast('Sende erneut …');await flushOutbox(true);await flushLogQueue();await runBackfill();paintSyncNote();if(!pendingLogCount()&&!pendingTrainingCount()&&!logFail())toast('Hochgeladen ✓')}
 function syncLogsSoon(force){
   paintSyncNote();
   if(!logGh())return;
+  queueMovementDays();
   flushLogQueue();
   const st=backfillState();
   if(force||!st||!st.done)runBackfill();

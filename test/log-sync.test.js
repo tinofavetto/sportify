@@ -89,12 +89,13 @@ test('food and alcohol payloads keep a stable path when the date changes', () =>
   const moved = Logs.foodRecord({
     id: 'food-1', date: '2026-04-13', time: '12:30', what: 'Fiktive Suppe', protein: 20, healthy: true, homeCooked: false, updatedAt: '2026-04-13T08:00:00.000Z'
   }, food);
-  assert.equal(food.path, 'food/food-1.json');
-  assert.equal(moved.path, 'food/food-1.json');
+  assert.equal(food.path, 'food/2026-04/food-1.json');
+  assert.equal(moved.path, 'food/2026-04/food-1.json');
   assert.equal(moved.date, '2026-04-13');
   const alc = Logs.alcoholRecord({ id: 'alc-1', date: '2026-04-12', drinks: 1, updatedAt: '2026-04-12T19:00:00.000Z' });
-  const alc2 = Logs.alcoholRecord({ id: 'alc-1', date: '2026-04-11', drinks: 2, updatedAt: '2026-04-12T20:00:00.000Z' }, alc);
-  assert.equal(alc2.path, 'alcohol/alc-1.json');
+  const alc2 = Logs.alcoholRecord({ id: 'alc-1', date: '2026-05-01', drinks: 2, updatedAt: '2026-04-12T20:00:00.000Z' }, alc);
+  assert.equal(alc.path, 'alcohol/2026-04/alc-1.json');
+  assert.equal(alc2.path, 'alcohol/2026-04/alc-1.json');
 });
 
 test('legacy nutrition keeps unknown fields null', () => {
@@ -103,7 +104,7 @@ test('legacy nutrition keeps unknown fields null', () => {
   assert.equal(rec.healthy, null);
   assert.equal(rec.homeCooked, null);
   assert.equal(rec.what, null);
-  assert.equal(rec.path, 'food/legacy-2026-04-10.json');
+  assert.equal(rec.path, 'food/2026-04/legacy-2026-04-10.json');
   assert.equal(rec.kcal, 1800);
 });
 
@@ -116,27 +117,28 @@ test('create, edit, delete food and alcohol through the mocked GitHub API', asyn
   Logs.enqueue(storage, key, { kind: 'food', id: food.id, path: food.path, payload: Logs.publicPayload(food, 'test'), updatedAt: food.updatedAt });
   let r = await Logs.flushQueue({ storage, key, github: gh });
   assert.equal(r.ok, 1);
-  assert.equal(mock.files.get('food/food-1.json').json.what, 'Fiktiver Skyr');
-  assert.equal(mock.files.get('food/food-1.json').json.deleted, false);
+  assert.equal(mock.files.get('food/2026-04/food-1.json').json.what, 'Fiktiver Skyr');
+  assert.equal(mock.files.get('food/2026-04/food-1.json').json.deleted, false);
+  assert.equal(mock.files.get('food/2026-04/food-1.json').json.uploaded, undefined);
 
   const edited = Logs.foodRecord({ id: 'food-1', date: '2026-04-13', time: '08:15', what: 'Fiktiver Skyr mit Beeren', protein: 27, healthy: true, homeCooked: false, updatedAt: '2026-04-13T07:00:00.000Z' }, food);
   Logs.enqueue(storage, key, { kind: 'food', id: edited.id, path: edited.path, payload: Logs.publicPayload(edited, 'test'), updatedAt: edited.updatedAt });
   r = await Logs.flushQueue({ storage, key, github: gh });
   assert.equal(r.ok, 1);
-  assert.equal(mock.files.get('food/food-1.json').json.date, '2026-04-13');
-  assert.equal(mock.files.get('food/food-1.json').json.updatedAt, '2026-04-13T07:00:00.000Z');
+  assert.equal(mock.files.get('food/2026-04/food-1.json').json.date, '2026-04-13');
+  assert.equal(mock.files.get('food/2026-04/food-1.json').json.updatedAt, '2026-04-13T07:00:00.000Z');
   assert.equal([...mock.files.keys()].filter(p => p.startsWith('food/')).length, 1);
 
   const deleted = Logs.markDeleted(edited, '2026-04-13T07:05:00.000Z');
   Logs.enqueue(storage, key, { kind: 'food', id: deleted.id, path: deleted.path, payload: Logs.publicPayload(deleted, 'test'), updatedAt: deleted.updatedAt });
   r = await Logs.flushQueue({ storage, key, github: gh });
-  assert.equal(mock.files.get('food/food-1.json').json.deleted, true);
-  assert.equal(mock.files.has('food/food-1.json'), true);
+  assert.equal(mock.files.get('food/2026-04/food-1.json').json.deleted, true);
+  assert.equal(mock.files.has('food/2026-04/food-1.json'), true);
 
   const alc = Logs.alcoholRecord({ id: 'alc-1', date: '2026-04-12', drinks: 2, updatedAt: '2026-04-12T19:00:00.000Z' });
   Logs.enqueue(storage, key, { kind: 'alcohol', id: alc.id, path: alc.path, payload: Logs.publicPayload(alc, 'test'), updatedAt: alc.updatedAt });
   await Logs.flushQueue({ storage, key, github: gh });
-  assert.equal(mock.files.get('alcohol/alc-1.json').json.drinks, 2);
+  assert.equal(mock.files.get('alcohol/2026-04/alc-1.json').json.drinks, 2);
 });
 
 test('failed upload stays queued and retry keeps the original updatedAt', async () => {
@@ -153,7 +155,7 @@ test('failed upload stays queued and retry keeps the original updatedAt', async 
   r = await Logs.flushQueue({ storage, key, github: gh });
   assert.equal(r.ok, 1);
   assert.equal(r.pending, 0);
-  assert.equal(mock.files.get('food/food-retry.json').json.updatedAt, '2026-04-12T07:00:00.000Z');
+  assert.equal(mock.files.get('food/2026-04/food-retry.json').json.updatedAt, '2026-04-12T07:00:00.000Z');
 });
 
 test('training backfill skips seed, empty, injected, already remote, and already sent days', () => {
@@ -171,6 +173,20 @@ test('training backfill skips seed, empty, injected, already remote, and already
   assert.equal(Logs.shouldBackfillTrainingDay('2026-04-10', { coach: 'von aussen', sets: { press: [{ done: true, w: 40, r: 8 }] } }, remote, { seedDate: '2026-04-11' }), false);
   assert.equal(Logs.shouldBackfillTrainingDay('2026-04-15', { coach: 'garmin', cardio: { done: true, walkMin: 30 } }, remote, {}), false);
   assert.equal(Logs.shouldBackfillTrainingDay('2026-04-16', { cardio: { done: true, walkMin: 30 } }, remote, {}), true);
+  const dogWalk = { type: 'cardio', cardio: { walkMin: 22, done: true, hr: 86, hrMax: 110 }, note: 'Von Garmin übernommen (Start in der App vergessen)', garmin: { activityId: 123, start: '06:43', durationSec: 1313, km: 1.03 } };
+  assert.equal(Logs.shouldBackfillTrainingDay('2026-04-17', dogWalk, remote, {}), false);
+  assert.equal(Logs.shouldUploadMovementDay('2026-04-17', dogWalk), true);
+  assert.equal(Logs.movementId('2026-04-17', dogWalk), 'garmin-123');
+  assert.equal(Logs.shouldBackfillTrainingDay('2026-04-17', { ...dogWalk, saved: '2026-04-17T08:00:00.000Z' }, remote, {}), true);
+  assert.equal(Logs.shouldUploadMovementDay('2026-04-17', { ...dogWalk, saved: '2026-04-17T08:00:00.000Z' }), true);
+  const coachDay = { type: 'cardio', coach: 'Fiktiv rekonstruiert', cardio: { walkMin: 30, done: true } };
+  assert.equal(Logs.shouldBackfillTrainingDay('2026-04-15', coachDay, remote, {}), false);
+  assert.equal(Logs.shouldUploadMovementDay('2026-04-15', coachDay), true);
+  assert.equal(Logs.movementId('2026-04-15', coachDay), 'garmin-2026-04-15');
+  assert.equal(Logs.shouldBackfillTrainingDay('2026-04-18', { saved: null, sets: { press: [{ done: true, at: 9, w: 40, r: 8 }] } }, remote, { today: '2026-04-18' }), false);
+  assert.equal(Logs.shouldBackfillTrainingDay('2026-04-18', { saved: '2026-04-18T10:00:00.000Z', sets: { press: [{ done: true, at: 9, w: 40, r: 8 }] } }, remote, { today: '2026-04-18' }), true);
+  assert.equal(Logs.shouldBackfillTrainingDay('2026-04-19', { sets: { press: [{ done: true, at: 9, w: 40, r: 8 }] } }, remote, { today: '2026-04-18' }), false);
+  assert.deepEqual(Logs.deferredBackfillDates({ '2026-04-18': { sets: { press: [{ done: true, at: 9 }] } } }, { today: '2026-04-18' }), ['2026-04-18']);
 });
 
 test('backfill createOnly never overwrites an existing remote session', async () => {
@@ -193,10 +209,90 @@ test('Steffi writes stay under users/steffi and do not touch Tino folders', asyn
   const gh = clientFor(mock, 'steffi');
   const food = Logs.foodRecord({ id: 'food-s1', date: '2026-04-12', time: '12:00', what: 'Fiktiver Salat', protein: 12, healthy: true, homeCooked: true, updatedAt: '2026-04-12T10:00:00.000Z' });
   await gh.put(food.path, Logs.publicPayload(food, 'test'), 'steffi food');
-  assert.equal(mock.files.has('users/steffi/food/food-s1.json'), true);
-  assert.equal(mock.files.has('food/food-s1.json'), false);
-  assert.equal(Logs.uPath('steffi', 'alcohol/x.json'), 'users/steffi/alcohol/x.json');
-  assert.equal(Logs.uPath('tino', 'alcohol/x.json'), 'alcohol/x.json');
+  assert.equal(mock.files.has('users/steffi/food/2026-04/food-s1.json'), true);
+  assert.equal(mock.files.has('food/2026-04/food-s1.json'), false);
+  assert.equal(Logs.uPath('steffi', 'alcohol/2026-04/x.json'), 'users/steffi/alcohol/2026-04/x.json');
+  assert.equal(Logs.uPath('tino', 'alcohol/2026-04/x.json'), 'alcohol/2026-04/x.json');
+});
+
+test('injected Garmin walk uploads to movement and keeps a later app session separate', async () => {
+  const mock = mockGithub();
+  const gh = clientFor(mock);
+  const day = { type: 'cardio', cardio: { walkMin: 22, done: true, hr: 86, hrMax: 110 }, note: 'Von Garmin übernommen (Start in der App vergessen)', garmin: { activityId: 123, start: '06:43', durationSec: 1313, km: 1.03 } };
+  const rec = Logs.movementRecord('2026-04-17', day, '2026-04-17T08:10:00.000Z');
+  assert.equal(rec.path, 'movement/2026-04/garmin-123.json');
+  assert.equal(rec.durationMin, 22);
+  assert.equal(rec.distance, 1.03);
+  assert.equal(rec.garminActivityId, 123);
+  assert.equal(rec.note.includes('Garmin'), true);
+  const payload = Logs.publicPayload({ ...rec, uploaded: true }, 'test');
+  assert.equal(payload.uploaded, undefined);
+  assert.equal(payload.path, undefined);
+  await gh.put(rec.path, payload, 'movement');
+  assert.equal(mock.files.has('movement/2026-04/garmin-123.json'), true);
+  assert.equal([...mock.files.keys()].some(p => p.startsWith('sessions/')), false);
+  const again = Logs.movementRecord('2026-04-17', day, '2026-04-17T08:10:00.000Z', rec);
+  assert.equal(again.path, rec.path);
+  await gh.put('sessions/2026-04-17-fiktiv-walk-bbbbbb.json', { session: { date: '2026-04-17', id: 'app-workout' } }, 'app', { createOnly: true });
+  assert.equal(mock.files.get('sessions/2026-04-17-fiktiv-walk-bbbbbb.json').json.session.id, 'app-workout');
+  assert.equal(mock.files.get('movement/2026-04/garmin-123.json').json.id, 'garmin-123');
+});
+
+test('flush keeps a newer edit made while the previous upload is in flight', async () => {
+  const storage = memoryStorage();
+  const key = 'q';
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  let puts = 0;
+  const github = {
+    put: async (path, payload) => {
+      puts++;
+      if (puts === 1) {
+        Logs.enqueue(storage, key, { kind: 'food', id: 'food-race', path, payload: { ...payload, what: 'Fiktiv neu', updatedAt: '2026-04-12T08:00:00.000Z' }, updatedAt: '2026-04-12T08:00:00.000Z' });
+        await gate;
+      }
+      github.last = payload;
+      return { skipped: false };
+    }
+  };
+  Logs.enqueue(storage, key, { kind: 'food', id: 'food-race', path: 'food/2026-04/food-race.json', payload: { what: 'Fiktiv alt', updatedAt: '2026-04-12T07:00:00.000Z' }, updatedAt: '2026-04-12T07:00:00.000Z' });
+  const flushing = Logs.flushQueue({ storage, key, github });
+  await new Promise(r => setTimeout(r, 20));
+  release();
+  const result = await flushing;
+  assert.equal(result.pending, 0);
+  assert.equal(github.last.what, 'Fiktiv neu');
+  assert.equal(puts, 2);
+});
+
+test('createOnly does not treat a 409 as exists when the file is missing', async () => {
+  const mock = mockGithub();
+  const orig = mock.fetch;
+  let puts = 0;
+  mock.fetch = async (url, init) => {
+    if ((init && init.method) === 'PUT') {
+      puts++;
+      if (puts === 1) return { ok: false, status: 409, json: async () => ({ message: 'conflict' }) };
+    }
+    return orig(url, init);
+  };
+  const gh = clientFor(mock);
+  const result = await gh.put('sessions/2026-04-20-fiktiv-a-cccccc.json', { session: { id: 'retry-me' } }, 'retry', { createOnly: true });
+  assert.equal(result.skipped, false);
+  assert.equal(mock.files.get('sessions/2026-04-20-fiktiv-a-cccccc.json').json.session.id, 'retry-me');
+});
+
+test('old state without new keys migrates and keeps restored food entries', () => {
+  const old = { v: 1, days: {}, nutrition: { '2026-04-10': { kcal: 1800 } } };
+  Logs.ensureLogState(old);
+  assert.deepEqual(old.food, []);
+  assert.deepEqual(old.alcohol, []);
+  assert.equal(old.logMeta.legacy && typeof old.logMeta.legacy, 'object');
+  const backup = { v: 1, days: {}, food: [{ id: 'food-keep', date: '2026-04-12', what: 'Fiktiv' }], alcohol: [{ id: 'alc-keep', date: '2026-04-12', drinks: 1 }] };
+  Logs.ensureLogState(backup);
+  assert.equal(backup.food[0].path, 'food/2026-04/food-keep.json');
+  assert.equal(backup.alcohol[0].path, 'alcohol/2026-04/alc-keep.json');
+  assert.equal(backup.food[0].what, 'Fiktiv');
 });
 
 test('example files and docs stay fictional and the app wires the new sync', () => {
@@ -212,6 +308,13 @@ test('example files and docs stay fictional and the app wires the new sync', () 
   assert.match(html, /alcohol/);
   assert.match(html, /sportify\.logq/);
   assert.match(docs, /users\/steffi/);
+  assert.match(docs, /git\/trees\/main\?recursive=1/);
+  assert.match(html, /planOn\(d\)/);
+  assert.match(html, /sessionPayload\(date\)/);
+  assert.match(html, /pendingTrainingCount/);
+  assert.match(html, /ensureLogState/);
+  assert.match(html, /queueMovementDays/);
+  assert.match(docs, /movement\/YYYY-MM/);
   assert.doesNotMatch(html, /github_pat_[A-Za-z0-9]/);
   assert.doesNotMatch(docs, /ghp_|github_pat_/);
 });

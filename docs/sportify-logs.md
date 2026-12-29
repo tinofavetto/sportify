@@ -13,8 +13,10 @@ sportify-logs/
   plan/current.json
   sessions/<datum>-<typ>-<id>.json
   sessions/_test.json
-  food/<id>.json
-  alcohol/<id>.json
+  food/YYYY-MM/<id>.json
+  food/YYYY-MM/legacy-<datum>.json
+  alcohol/YYYY-MM/<id>.json
+  movement/YYYY-MM/<id>.json
   garmin/latest.json
   badges/badges.json
   devices/…
@@ -23,11 +25,18 @@ sportify-logs/
     sessions/…
     food/…
     alcohol/…
+    movement/…
 ```
 
-`sessions/` bleibt nur für echte Trainingseinheiten. Automatisierung wertet jede neue `sessions/*.json` als neues Training. Essen und Alkohol liegen deshalb in eigenen Ordnern.
+`sessions/` bleibt nur für echte Trainingseinheiten aus der App. Automatisierung wertet jede neue `sessions/*.json` als neues Training. Garmin-Tage und nachträglich rekonstruierte Coach-Tage liegen deshalb in `movement/`, nicht in `sessions/`. Essen und Alkohol liegen in eigenen Ordnern.
 
-Der Dateipfad eines Essens- oder Alkoholeintrags bleibt `food/<id>.json` bzw. `alcohol/<id>.json`, auch wenn das Datum später geändert wird. Löschen entfernt die Datei nicht: `deleted` wird `true` und `updatedAt` neu gesetzt.
+Der Monatsordner kommt vom Datum beim Anlegen, nicht vom späteren Bearbeiten. Der Pfad bleibt `food/YYYY-MM/<id>.json` bzw. `alcohol/YYYY-MM/<id>.json`, auch wenn das Datum danach in einen anderen Monat wandert. Legacy-Tage liegen als `food/YYYY-MM/legacy-<datum>.json`. Löschen entfernt die Datei nicht: `deleted` wird `true` und `updatedAt` neu gesetzt.
+
+Die Contents-API listet höchstens 1000 Dateien pro Ordner. Deshalb nicht nur `food/` oder `alcohol/` listen. Leser nehmen die Git Trees API rekursiv:
+
+`GET /repos/tinofavetto/sportify-logs/git/trees/main?recursive=1`
+
+Danach alle Blobs behalten, deren Pfad mit `food/`, `alcohol/` oder `movement/` beginnt und auf `.json` endet. Für Steffi dasselbe unter `users/steffi/`. Ist `truncated` wahr, den Baum über die Unterbäume nachladen.
 
 ## Gemeinsame Felder
 
@@ -42,7 +51,7 @@ Neue Einträge haben:
 
 Feldnamen sind Englisch.
 
-## Essen (`food/<id>.json`)
+## Essen (`food/YYYY-MM/<id>.json`)
 
 Beispiel: [`examples/food-fictional.json`](../examples/food-fictional.json)
 
@@ -60,11 +69,11 @@ Mehrere Einträge pro Tag sind erlaubt.
 
 ### Alte Ernährungstage
 
-Die bisherige Tagesansicht (`kcal`, Eiweiß, importierte Mahlzeiten) bleibt auf dem Handy. Solche Tage gehen als Legacy-Datei `food/legacy-<datum>.json` hoch. Unbekannte Felder sind `null`, es werden keine Werte für gesund oder selbst gekocht erfunden. Spätere Änderungen an den Tagessummen schreiben dieselbe Datei mit neuem `updatedAt`.
+Die bisherige Tagesansicht (`kcal`, Eiweiß, importierte Mahlzeiten) bleibt auf dem Handy. Solche Tage gehen als Legacy-Datei `food/YYYY-MM/legacy-<datum>.json` hoch. Unbekannte Felder sind `null`, es werden keine Werte für gesund oder selbst gekocht erfunden. Spätere Änderungen an den Tagessummen schreiben dieselbe Datei mit neuem `updatedAt`.
 
 Beispiel: [`examples/food-legacy-fictional.json`](../examples/food-legacy-fictional.json)
 
-## Alkohol (`alcohol/<id>.json`)
+## Alkohol (`alcohol/YYYY-MM/<id>.json`)
 
 Beispiel: [`examples/alcohol-fictional.json`](../examples/alcohol-fictional.json)
 
@@ -72,6 +81,26 @@ Beispiel: [`examples/alcohol-fictional.json`](../examples/alcohol-fictional.json
 | --- | --- |
 | `kind` | `sportify-alcohol` |
 | `drinks` | Anzahl Getränke |
+
+## Bewegung (`movement/YYYY-MM/<id>.json`)
+
+Eingespielte Garmin-Tage und manuell rekonstruierte Coach-Tage. Die ID ist fest: `garmin-<activityId>`, sonst `garmin-<datum>`. Der Monat kommt vom Datum des Tages. Beispiel: [`examples/movement-fictional.json`](../examples/movement-fictional.json)
+
+| Feld | Bedeutung |
+| --- | --- |
+| `kind` | `sportify-movement` |
+| `type` | z. B. `cardio` |
+| `durationMin` | Dauer in Minuten oder `null` |
+| `distance` | Kilometer oder `null` |
+| `hr` / `hrMax` | Puls oder `null` |
+| `garminActivityId` | Garmin-ID oder `null` |
+| `note` | falls vorhanden |
+| `coach` | Coach-Text, falls der Tag rekonstruiert wurde |
+| `deleted` | `true` nur wenn der Eintrag gelöscht würde |
+
+Diese Dateien lösen keine Workout-Auswertung aus. Ein später in der App geloggtes Training desselben Tages kommt zusätzlich nach `sessions/`. Beide bleiben erhalten.
+
+Neue eingespielte Tage werden weiter hochgeladen, nicht nur einmal. Gleicher Inhalt wird nicht erneut geschrieben.
 
 ## Training (`sessions/…`)
 
@@ -92,15 +121,16 @@ Training wird nur nachgezogen, wenn **alle** Punkte gelten:
 2. In `sessions/` gibt es noch keine Datei, deren Name mit diesem Datum beginnt. Eine vorhandene Datei wird nicht überschrieben.
 3. Der Tag ist auf dem Handy noch nicht als gesendet markiert (`sentAt`) und liegt nicht schon in der Trainings-Warteschlange.
 4. Es gibt wirklich geloggten Inhalt: erledigte Sätze, erledigtes Cardio oder Intervall, oder einen erledigten Extra-Block.
-5. Der Tag wirkt wie ein Log auf dem Handy: gespeichert, mit Sitzungs-ID, mit Satz-Zeitstempel `at`, oder Cardio/Intervall ohne Coach-Text aus einem fremden Update.
+5. Eingespielte Garmin-Tage und rekonstruierte Coach-Tage gehen nach `movement/`, nicht nach `sessions/`. Nur wenn derselbe Tag zusätzlich in der App gespeichert wurde oder eigene Kraftsätze mit Zeitstempel `at` hat, entsteht auch eine Session-Datei. Die Movement-Datei bleibt.
+6. Heute und künftige App-Trainings nur, wenn schon gespeichert wurde. Ein laufendes Training von heute bleibt lokal, bis Speichern gedrückt wird. Der Nachzug gilt dann noch nicht als erledigt, damit der Tag später weder verloren noch doppelt angelegt wird. Eingespielte Movement-Tage dürfen auch für heute und später hochgeladen werden.
 
-Leere Tage, nur angesehene Tage und von außen eingespielte Verlaufstage ohne eigenes Speichern werden nicht hochgeladen.
+Leere Tage und nur angesehene Tage werden nicht nach `sessions/` geschrieben. Vorhandene Session-Dateien werden nie überschrieben. Ohne geladenen Plan wird der Session-Nachzug nicht als erledigt markiert. Ein schon wartender Session-Eintrag wird nicht ein zweites Mal erzeugt.
 
 ## Lesen für Athletic OS
 
 Mit einem Read-only-Schlüssel:
 
-- Tino: `GET /repos/tinofavetto/sportify-logs/contents/food` und `…/alcohol` und `…/sessions`
-- Steffi: dieselben Ordner unter `users/steffi/`
+- Tino: rekursiver Git-Baum, dann `food/**/*.json`, `alcohol/**/*.json`, `movement/**/*.json` und `sessions/*.json`
+- Steffi: dieselben Pfade unter `users/steffi/`
 
 Gelöschte Einträge bleiben als Datei mit `deleted: true` erhalten.

@@ -7,6 +7,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   const TIME_RE = /^\d{2}:\d{2}$/;
+  const GARMIN_NOTE = /von garmin übernommen/i;
 
   function uPath(uid, p) {
     return !uid || uid === 'tino' ? p : 'users/' + uid + '/' + p;
@@ -18,16 +19,20 @@
     return prefix + '-' + t + '-' + r;
   }
 
-  function foodPath(id) { return 'food/' + id + '.json'; }
-  function alcoholPath(id) { return 'alcohol/' + id + '.json'; }
+  function monthOf(date) {
+    return DATE_RE.test(date) ? date.slice(0, 7) : 'unknown';
+  }
+
+  function foodPath(id, date) { return 'food/' + monthOf(date) + '/' + id + '.json'; }
+  function alcoholPath(id, date) { return 'alcohol/' + monthOf(date) + '/' + id + '.json'; }
   function legacyId(date) { return 'legacy-' + date; }
-  function legacyPath(date) { return foodPath(legacyId(date)); }
+  function legacyPath(date) { return 'food/' + monthOf(date) + '/legacy-' + date + '.json'; }
 
   function isoNow(d) { return (d instanceof Date ? d : new Date()).toISOString(); }
 
   function foodRecord(input, prev) {
     const id = (prev && prev.id) || input.id;
-    const path = (prev && prev.path) || input.path || foodPath(id);
+    const path = (prev && prev.path) || input.path || foodPath(id, (prev && prev.createdDate) || input.date);
     return {
       kind: 'sportify-food',
       id,
@@ -48,7 +53,7 @@
 
   function alcoholRecord(input, prev) {
     const id = (prev && prev.id) || input.id;
-    const path = (prev && prev.path) || input.path || alcoholPath(id);
+    const path = (prev && prev.path) || input.path || alcoholPath(id, (prev && prev.date) || input.date);
     return {
       kind: 'sportify-alcohol',
       id,
@@ -87,16 +92,97 @@
     };
   }
 
+  function movementId(date, dy) {
+    const g = dy && dy.garmin;
+    const gid = g && (g.activityId != null ? g.activityId : g.id);
+    if (gid != null && gid !== '') return 'garmin-' + String(gid);
+    return 'garmin-' + date;
+  }
+
+  function movementPath(id, date) {
+    return 'movement/' + monthOf(date) + '/' + id + '.json';
+  }
+
+  function movementFingerprint(date, dy) {
+    const c = (dy && dy.cardio) || {};
+    const g = (dy && dy.garmin) || {};
+    return JSON.stringify({
+      date,
+      type: (dy && dy.type) || null,
+      walkMin: c.walkMin ?? null,
+      km: g.km ?? c.km ?? null,
+      hr: c.hr ?? null,
+      hrMax: c.hrMax ?? null,
+      durationSec: g.durationSec ?? null,
+      activityId: g.activityId ?? g.id ?? null,
+      note: (dy && dy.note) || null,
+      coach: (dy && dy.coach) || null
+    });
+  }
+
+  function movementRecord(date, dy, updatedAt, prev) {
+    const c = (dy && dy.cardio) || {};
+    const iv = (dy && dy.interval) || {};
+    const g = (dy && dy.garmin) || {};
+    const id = (prev && prev.id) || movementId(date, dy);
+    const path = (prev && prev.path) || movementPath(id, date);
+    let durationMin = c.walkMin ?? null;
+    if (durationMin == null && g.durationSec != null) durationMin = Math.round(Number(g.durationSec) / 60);
+    if (durationMin == null && iv.done) durationMin = iv.min ?? null;
+    return {
+      kind: 'sportify-movement',
+      id,
+      path,
+      date,
+      updatedAt,
+      type: (dy && dy.type) || 'cardio',
+      durationMin,
+      distance: g.km ?? c.km ?? null,
+      hr: c.hr ?? null,
+      hrMax: c.hrMax ?? null,
+      garminActivityId: g.activityId ?? g.id ?? null,
+      deleted: false,
+      note: (dy && dy.note) || null,
+      coach: (dy && dy.coach) || null
+    };
+  }
+
+  function shouldUploadMovementDay(date, dy) {
+    if (!DATE_RE.test(date) || !dy || dy.seed) return false;
+    return isInjectedDay(dy);
+  }
+
   function publicPayload(rec, appVer) {
     const out = { ...rec };
     delete out.path;
+    delete out.uploaded;
+    delete out.createdDate;
     out.app = 'sportify';
     out.version = appVer || null;
     return out;
   }
 
   function markDeleted(rec, updatedAt) {
-    return { ...rec, deleted: true, updatedAt };
+    return { ...rec, deleted: true, updatedAt, uploaded: false };
+  }
+
+  function ensureLogState(S) {
+    if (!S || typeof S !== 'object') return S;
+    if (!Array.isArray(S.food)) S.food = [];
+    if (!Array.isArray(S.alcohol)) S.alcohol = [];
+    if (!S.nutrition || typeof S.nutrition !== 'object') S.nutrition = {};
+    if (!S.logMeta || typeof S.logMeta !== 'object') S.logMeta = { legacy: {} };
+    if (!S.logMeta.legacy || typeof S.logMeta.legacy !== 'object') S.logMeta.legacy = {};
+    if (!S.logMeta.movement || typeof S.logMeta.movement !== 'object') S.logMeta.movement = {};
+    for (const rec of S.food) {
+      if (!rec || !rec.id) continue;
+      if (!rec.path) rec.path = rec.legacy ? legacyPath(rec.date) : foodPath(rec.id, rec.date);
+    }
+    for (const rec of S.alcohol) {
+      if (!rec || !rec.id) continue;
+      if (!rec.path) rec.path = alcoholPath(rec.id, rec.date);
+    }
+    return S;
   }
 
   function hasDoneSets(dy) {
@@ -116,6 +202,16 @@
     return false;
   }
 
+  function isInjectedDay(dy) {
+    if (!dy || typeof dy !== 'object') return false;
+    if (dy.garmin && typeof dy.garmin === 'object') return true;
+    if (dy.coach) return true;
+    if (dy.note && GARMIN_NOTE.test(String(dy.note))) return true;
+    if (dy.reconstructed || dy.imported || dy.fromGarmin || dy.injected) return true;
+    if (dy.src && /garmin|import|reconstruct/i.test(String(dy.src))) return true;
+    return false;
+  }
+
   function remoteSessionDates(listing) {
     const dates = new Set();
     for (const item of listing || []) {
@@ -128,30 +224,44 @@
     return dates;
   }
 
-  /* Backfill only real phone logs that are missing remotely.
-     Skip seed/import history, empty days, already-sent days, and any date
-     that already has a sessions/ file. Days injected from an outside update
-     usually have coach text and no saved/sid/user timestamps — skip those. */
   function shouldBackfillTrainingDay(date, dy, remoteDates, opts) {
     opts = opts || {};
     if (!DATE_RE.test(date) || !dy) return false;
     if (dy.seed) return false;
-    if (opts.seedDate && date <= opts.seedDate && !dy.saved && !dy.sid) return false;
+    if (opts.seedDate && date <= opts.seedDate && !dy.saved && !hasUserTimedSets(dy)) return false;
     if (remoteDates && remoteDates.has(date)) return false;
     if (dy.sentAt) return false;
     if (opts.outboxDates && opts.outboxDates.has(date)) return false;
+    if (opts.queuedDates && opts.queuedDates.has(date)) return false;
     if (!hasLoggedWorkout(dy)) return false;
-    if (dy.saved || dy.sid || dy.ghPath) return true;
-    if (hasUserTimedSets(dy)) return true;
-    if ((dy.cardio && dy.cardio.done) || (dy.interval && dy.interval.done)) {
-      if (dy.coach && !dy.saved && !dy.sid) return false;
-      return true;
-    }
-    if (dy.coach && !dy.saved && !dy.sid) return false;
+    if (opts.today && date > opts.today) return !!dy.saved;
+    if (opts.today && date === opts.today && !dy.saved) return false;
+    if (isInjectedDay(dy) && !dy.saved && !hasUserTimedSets(dy)) return false;
+    if (dy.saved || hasUserTimedSets(dy)) return true;
+    if ((dy.cardio && dy.cardio.done) || (dy.interval && dy.interval.done) || (dy.free && Object.values(dy.free).some(p => p && (p.done || p.min)))) return true;
     return false;
   }
 
+  function deferredBackfillDates(days, opts) {
+    opts = opts || {};
+    const out = [];
+    if (!opts.today || !days) return out;
+    for (const date of Object.keys(days)) {
+      const dy = days[date];
+      if (!DATE_RE.test(date) || date < opts.today || !dy || dy.seed || dy.sentAt || dy.saved) continue;
+      if (!hasLoggedWorkout(dy)) continue;
+      if (isInjectedDay(dy) && !hasUserTimedSets(dy)) continue;
+      out.push(date);
+    }
+    return out;
+  }
+
   function queueKey(kind, id) { return kind + ':' + id; }
+
+  function itemStamp(item) {
+    if (!item) return '';
+    return String(item.updatedAt || '') + '|' + String(item.path || '') + '|' + JSON.stringify(item.payload || null);
+  }
 
   function readQueue(storage, key) {
     try { return JSON.parse(storage.getItem(key) || '{}') || {}; } catch (e) { return {}; }
@@ -167,6 +277,17 @@
     q[queueKey(item.kind, item.id)] = item;
     writeQueue(storage, key, q);
     return q;
+  }
+
+  function dequeueIfSame(storage, key, item) {
+    const q = readQueue(storage, key);
+    const k = queueKey(item.kind, item.id);
+    if (q[k] && itemStamp(q[k]) === itemStamp(item)) {
+      delete q[k];
+      writeQueue(storage, key, q);
+      return true;
+    }
+    return false;
   }
 
   function dequeue(storage, key, kind, id) {
@@ -207,6 +328,13 @@
       return r.json();
     }
 
+    async function exists(path) {
+      const r = await request(path, { method: 'GET' }, '?ref=main');
+      if (r.status === 404) return false;
+      if (!r.ok) { const e = new Error('GitHub GET ' + r.status); e.status = r.status; throw e; }
+      return true;
+    }
+
     async function list(path) {
       const r = await request(path, { method: 'GET' }, '?ref=main');
       if (r.status === 404) return [];
@@ -226,7 +354,7 @@
 
     async function put(path, obj, message, putOpts) {
       putOpts = putOpts || {};
-      for (let attempt = 0; attempt < 2; attempt++) {
+      for (let attempt = 0; attempt < 3; attempt++) {
         let sha;
         const g = await request(path, { method: 'GET' }, '?ref=main');
         if (g.ok) {
@@ -240,34 +368,54 @@
           body: JSON.stringify({ message, content: b64(obj), branch: 'main', ...(sha ? { sha } : {}) })
         });
         if (r.ok) return { skipped: false, status: r.status };
-        if (putOpts.createOnly && (r.status === 409 || r.status === 422)) return { skipped: true, reason: 'exists' };
-        if ((r.status === 409 || r.status === 422) && attempt === 0) continue;
+        if (r.status === 409 || r.status === 422) {
+          if (putOpts.createOnly) {
+            if (await exists(path)) return { skipped: true, reason: 'exists' };
+            if (attempt < 2) continue;
+          } else if (attempt < 2) {
+            continue;
+          }
+        }
         const e = new Error('GitHub PUT ' + r.status); e.status = r.status; throw e;
       }
+      const e = new Error('GitHub PUT fehlgeschlagen'); e.status = 0; throw e;
     }
 
-    return { url, getJson, list, put, uPath: p => uPath(getUid(), p) };
+    return { url, getJson, list, put, exists, uPath: p => uPath(getUid(), p) };
   }
 
   async function flushQueue(opts) {
     const storage = opts.storage;
     const key = opts.key;
     const github = opts.github;
-    const q = readQueue(storage, key);
-    const ids = Object.keys(q);
     let ok = 0, failed = 0, lastError = null;
-    for (const k of ids) {
-      const item = q[k];
-      try {
-        await github.put(item.path, item.payload, item.message || ('Sportify ' + item.kind + ' ' + item.id), { createOnly: !!item.createOnly });
-        dequeue(storage, key, item.kind, item.id);
-        ok++;
-        if (opts.onSuccess) opts.onSuccess(item);
-      } catch (e) {
-        failed++;
-        lastError = e;
-        if (e && (e.net || e.status === 0)) break;
+    const seenFail = new Set();
+    for (let round = 0; round < 12; round++) {
+      const q = readQueue(storage, key);
+      const ids = Object.keys(q);
+      if (!ids.length) break;
+      let progressed = false;
+      for (const k of ids) {
+        const item = readQueue(storage, key)[k];
+        if (!item) continue;
+        const stamp = itemStamp(item);
+        if (seenFail.has(k + '|' + stamp)) continue;
+        try {
+          await github.put(item.path, item.payload, item.message || ('Sportify ' + item.kind + ' ' + item.id), { createOnly: !!item.createOnly });
+          const removed = dequeueIfSame(storage, key, item);
+          ok++;
+          progressed = true;
+          if (removed && opts.onSuccess) opts.onSuccess(item);
+        } catch (e) {
+          failed++;
+          lastError = e;
+          seenFail.add(k + '|' + stamp);
+          if (e && (e.net || e.status === 0)) {
+            return { ok, failed, lastError, pending: Object.keys(readQueue(storage, key)).length };
+          }
+        }
       }
+      if (!progressed) break;
     }
     return { ok, failed, lastError, pending: Object.keys(readQueue(storage, key)).length };
   }
@@ -289,10 +437,12 @@
   }
 
   return {
-    DATE_RE, TIME_RE, uPath, newId, foodPath, alcoholPath, legacyId, legacyPath, isoNow,
-    foodRecord, alcoholRecord, legacyRecord, publicPayload, markDeleted,
-    hasLoggedWorkout, hasDoneSets, hasUserTimedSets, remoteSessionDates, shouldBackfillTrainingDay,
-    queueKey, readQueue, writeQueue, enqueue, dequeue, createGithub, flushQueue,
+    DATE_RE, TIME_RE, uPath, newId, monthOf, foodPath, alcoholPath, legacyId, legacyPath, isoNow,
+    foodRecord, alcoholRecord, legacyRecord, publicPayload, markDeleted, ensureLogState,
+    movementId, movementPath, movementFingerprint, movementRecord, shouldUploadMovementDay,
+    hasLoggedWorkout, hasDoneSets, hasUserTimedSets, isInjectedDay, remoteSessionDates,
+    shouldBackfillTrainingDay, deferredBackfillDates,
+    queueKey, itemStamp, readQueue, writeQueue, enqueue, dequeue, dequeueIfSame, createGithub, flushQueue,
     validateFoodInput, validateAlcoholInput
   };
 });
