@@ -1210,7 +1210,7 @@ function renderTraining(){
   h+=`<div class="mut small">${sl.src?('Quelle: '+sl.src+(sl.g&&sl.g.sleep_hours?' · '+nf(sl.g.sleep_hours,1)+' h':'')):'Keine Garmin-Daten für diese Nacht im Snapshot.'} <a href="#" data-act="sleepedit">eintragen</a></div>${d===TODAY?gsyncHint():''}`;
   if(sl.low){const off=dy.sleepLight===false;h+=`<div class="banner warn">Schlaf/HRV deutlich unter deiner Basis → heute <b>leichter trainieren</b> (Gewichte 10 % leichter).<div class="chips"><button class="chip sm ${!off?'on':''}" data-act="sleeplight" data-v="1">leichter (−10 %)</button><button class="chip sm ${off?'on':''}" data-act="sleeplight" data-v="0">trotzdem normal</button></div></div>`}
   h+=`<div class="mut small">Für 5 Uhr Training: Licht aus gegen <b>${slp.bedtime||''}</b>.</div>`;
-  if(st){const pct=Math.min(100,st.steps/goal*100);h+=`<div class="lbl" style="margin-top:10px">Schritte ${st.is_partial?'(bis Snapshot, Tag läuft noch)':''}</div><div class="row sp"><b>${st.steps.toLocaleString('de-DE')}</b><span class="mut small">Ziel 9.000–10.000</span></div><div style="height:8px;background:var(--chip);border-radius:4px;overflow:hidden"><i style="display:block;height:100%;width:${pct}%;background:${st.steps>=goal?'var(--acc)':'#d9a441'}"></i></div>${st.steps<goal?`<div class="hint">Noch ${(goal-st.steps).toLocaleString('de-DE')} Schritte: 20–30 Min Abendspaziergang einplanen.</div>`:'<div class="hint">Schrittziel erreicht 👍</div>'}`}
+  if(st&&st.steps!=null){const pct=Math.min(100,st.steps/goal*100);h+=`<div class="lbl" style="margin-top:10px">Schritte ${st.is_partial?'(bis Snapshot, Tag läuft noch)':''}</div><div class="row sp"><b>${st.steps.toLocaleString('de-DE')}</b><span class="mut small">Ziel 9.000–10.000</span></div><div style="height:8px;background:var(--chip);border-radius:4px;overflow:hidden"><i style="display:block;height:100%;width:${pct}%;background:${st.steps>=goal?'var(--acc)':'#d9a441'}"></i></div>${st.steps<goal?`<div class="hint">Noch ${(goal-st.steps).toLocaleString('de-DE')} Schritte: 20–30 Min Abendspaziergang einplanen.</div>`:'<div class="hint">Schrittziel erreicht 👍</div>'}`}
   else h+=`<div class="mut small" style="margin-top:8px">Schrittziel 9.000–10.000. Unter 9.000? 20–30 Min Abendspaziergang. (Garmin-Schritte im Snapshot nur bis ${GARMIN?de(GARMIN.snapshot):'–'}.)</div>`;
   h+=`</div>`;
   }
@@ -1430,7 +1430,7 @@ function sessionText(d){
   L.push(`Sportify ${WD[wd]} ${de(d)} · ${typeLabel(t,d)}${m.tags.length?' ['+m.tags.join(', ')+']':''}`);
   const a=[];const sc=scaleFor(d);if(sc)a.push('Waage '+nf(sc.kg,1)+' kg'+(sc.fat!=null?' / '+nf(sc.fat,1)+' % Fett':''));else if(dy.weight!=null)a.push('Gewicht '+nf(dy.weight,1)+' kg');
   if(sl.score!=null||sl.hrv!=null)a.push('Schlaf '+(sl.score??'–')+' / HRV '+(sl.hrv!=null?nf(sl.hrv,0):'–'));
-  const st=stepsFor(d);if(st)a.push('Schritte '+st.steps.toLocaleString('de-DE')+(st.is_partial?' (bisher)':''));
+  const st=stepsFor(d);if(st&&st.steps!=null)a.push('Schritte '+st.steps.toLocaleString('de-DE')+(st.is_partial?' (bisher)':''));
   if(a.length)L.push(a.join(' · '));
   const items=sessionItems(t,d);let cur=null;
   for(const it of items){const arr=(dy.sets&&dy.sets[it.ex]||[]).filter(s=>s&&s.done);if(!arr.length)continue;
@@ -1898,7 +1898,7 @@ if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.
 
 // ===== Sporty-Empfang (Webhook) =====
 // URL + Schlüssel nur in localStorage (eigener Key, nicht im Export/Backup, nie im Repo).
-const APP_VER='20270101-0800';
+const APP_VER='20270102-0545';
 const HOOK_KEY='sportify.hook',OUTBOX_KEY='sportify.outbox';
 // Modus „gh“ (Standard): Einheit als Datei ins private Repo tinofavetto/sportify-logs. Modus „hook“: Webhook (unter „Erweitert“).
 const GH_REPO='tinofavetto/sportify-logs';
